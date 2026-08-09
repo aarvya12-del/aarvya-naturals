@@ -1,0 +1,163 @@
+rules_version = '2';
+
+// Aarvya Naturals — Firestore Security Rules
+//
+// WHY THIS FILE EXISTS
+// `lib/useAdminAuth.ts` only hides/shows admin pages in the browser.
+// It does NOT stop someone from opening the browser console and calling
+// the Firestore SDK directly to read other people's orders or rewrite
+// product prices. These rules are the actual enforcement layer.
+//
+// KEEP IN SYNC WITH config/admin.ts
+// The admin email list below must always match ADMIN_EMAILS in
+// config/admin.ts. If you add/remove an admin in one place, update
+// the other too.
+//
+// HOW TO DEPLOY
+//   firebase deploy --only firestore:rules
+// (or paste this file's contents into
+//  Firebase Console → Firestore Database → Rules → publish)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email in ["admin@aarvyanaturals.in"];
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ---------- Products & Combos ----------
+    // Public storefront data: anyone can read, only the admin panel
+    // (lib/firestoreProducts.ts) can create/update/delete.
+
+    match /products/{slug} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /combos/{slug} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Users ----------
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) || isAdmin();
+      allow delete: if isAdmin();
+
+      // Wishlist entries (context/WishlistContext.tsx) are private
+      // to the account that owns them.
+      match /wishlist/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Saved delivery addresses (components/address/AddressList.tsx,
+      // app/checkout/page.tsx) — private to the owning account.
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Shadow copy of the cart (lib/cartSync.ts), kept in sync from
+      // the browser so the abandoned-cart reminder cron job
+      // (app/api/cron/reminder-emails, which uses firebase-admin and
+      // so bypasses these rules entirely) can see it server-side.
+      // Only the owning user's browser ever writes here.
+      match /cart/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // Mirrored copy of each order under the owning user
+      // (lib/saveOrder.ts writes here AND to the top-level `orders`
+      // collection with the same document id). The customer can
+      // create it at checkout and read it back, but only the admin
+      // panel updates status/tracking/refunds (lib/orderStatus.ts,
+      // app/admin/orders/[id]/page.tsx).
+      match /orders/{orderId} {
+        allow create: if isOwner(uid) &&
+          request.resource.data.userId == uid;
+        allow read: if isOwner(uid) || isAdmin();
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------- Orders (top-level) ----------
+    // Written at checkout (lib/saveOrder.ts) after a verified Razorpay
+    // payment. A customer can create their own order and read their
+    // own orders (app/orders/page.tsx). Only the admin panel changes
+    // status/tracking/refunds or reads every order (app/admin/orders,
+    // app/admin dashboard).
+
+    match /orders/{orderId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.grandTotal is number &&
+        request.resource.data.grandTotal > 0;
+
+      allow read: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Suggestions / Feedback ----------
+    // Anyone signed in can submit (app/suggestions/page.tsx). This is
+    // private feedback, not public content, so only admin can read,
+    // edit or clear it.
+
+    match /suggestions/{id} {
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- Product Reviews ----------
+    // Reviews are shown publicly on product pages (components/
+    // ProductReviews.tsx, ProductRatingBadge.tsx), so read access is
+    // open. Only a signed-in user can post a review, and only under
+    // their own name/uid, with a valid 1-5 star rating. Reviews are
+    // immutable once posted (no update rule) to keep them trustworthy;
+    // admin can remove one for moderation if needed.
+
+    match /reviews/{id} {
+      allow read: if true;
+
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.productSlug is string &&
+        request.resource.data.rating is number &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5 &&
+        request.resource.data.comment is string &&
+        request.resource.data.comment.size() > 0 &&
+        request.resource.data.comment.size() <= 2000;
+
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Default deny ----------
+    // Anything not explicitly matched above is blocked, including any
+    // collection added later that forgets to add its own rule. If you
+    // add a new Firestore-backed feature, add its rule above this
+    // block, or it will silently fail with a permissions error.
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/types/product";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
+import ProductRatingBadge from "@/components/ProductRatingBadge";
 
 export default function ProductCard({
   product,
@@ -40,6 +41,10 @@ export default function ProductCard({
         <h3 className="text-2xl font-bold text-[#0B3C8C]">
           {product.name}
         </h3>
+
+        <div className="mt-2">
+          <ProductRatingBadge slug={product.slug} />
+        </div>
 
         <p className="mt-3 min-h-[60px] leading-7 text-gray-600">
           {product.shortDescription}

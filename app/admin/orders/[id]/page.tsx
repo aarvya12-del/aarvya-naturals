@@ -36,6 +36,9 @@ type OrderDetail = {
   // so marking "Delivered" a second time (by accident) never
   // deducts stock twice.
   inventoryUpdated?: boolean;
+  refundAmount?: number;
+  refundReason?: string | null;
+  refundedAt?: string;
   createdAt?: { toDate: () => Date };
 };
 
@@ -205,12 +208,18 @@ export default function AdminOrderDetailPage() {
       await updateOrderEverywhere(order.id, order.userId, {
         paymentStatus: newPaymentStatus,
         orderStatus: "Cancelled",
+        refundAmount: amount,
+        refundReason: refundReason || null,
+        refundedAt: new Date().toISOString(),
       });
 
       setOrder({
         ...order,
         paymentStatus: newPaymentStatus,
         orderStatus: "Cancelled",
+        refundAmount: amount,
+        refundReason: refundReason || null,
+        refundedAt: new Date().toISOString(),
       });
 
       alert("Refund processed successfully.");

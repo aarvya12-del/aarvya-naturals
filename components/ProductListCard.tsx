@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Leaf, ShieldCheck, BadgeCheck, ShoppingCart, ChevronRight } from "@/components/Icons";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
+import ProductRatingBadge from "@/components/ProductRatingBadge";
 import { useCart } from "@/context/CartContext";
 import type { Product } from "@/types/product";
 
@@ -96,6 +97,10 @@ export default function ProductListCard({ product }: { product: Product }) {
         <h3 className="mt-2 text-xl font-bold text-[#0B3C8C] transition group-hover:underline sm:text-2xl">
           {product.name}
         </h3>
+
+        <div className="mt-1">
+          <ProductRatingBadge slug={product.slug} />
+        </div>
 
         <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600 sm:text-base">
           {product.shortDescription || product.description}

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getAllProductsFromFirestore } from "@/lib/firestoreProducts";
+import ProductRatingBadge from "@/components/ProductRatingBadge";
 
 export default async function FeaturedProducts() {
   const allProducts = await getAllProductsFromFirestore();
@@ -70,6 +71,10 @@ export default async function FeaturedProducts() {
                 <h3 className="text-2xl font-bold text-blue-900">
                   {product.name}
                 </h3>
+
+                <div className="mt-2">
+                  <ProductRatingBadge slug={product.slug} />
+                </div>
 
                 <p className="mt-3 flex-1 leading-7 text-gray-600">
                   {product.shortDescription}

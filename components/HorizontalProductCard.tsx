@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
+import ProductRatingBadge from "@/components/ProductRatingBadge";
 import type { Product } from "@/types/product";
 
 type Props = {
@@ -56,9 +57,8 @@ export default function HorizontalProductCard({ product }: Props) {
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 text-sm">
-              <span className="text-amber-500">★★★★★</span>
-              <span className="text-gray-500">(Coming Soon)</span>
+            <div className="mt-3 text-sm">
+              <ProductRatingBadge slug={product.slug} size="md" />
             </div>
 
             <p className="mt-4 text-gray-600">

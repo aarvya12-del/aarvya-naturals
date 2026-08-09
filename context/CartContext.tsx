@@ -9,6 +9,7 @@ import {
   ReactNode,
 } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { syncCartToFirestore, clearCartInFirestore } from "@/lib/cartSync";
 
 export type CartItem = {
   id: number;
@@ -43,6 +44,7 @@ export function CartProvider({
 }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const { user, loading } = useAuth();
+  const [hydrated, setHydrated] = useState(false);
 
   // Tracks the previously-seen logged-in user, so we can tell the
   // difference between "app just loaded" and "user actually logged
@@ -52,17 +54,31 @@ export function CartProvider({
   useEffect(() => {
     const savedCart = localStorage.getItem("aarvya-cart");
 
-    if (!savedCart) return;
-
     // Defer state update to satisfy React 19 lint rule.
     queueMicrotask(() => {
-      setCart(JSON.parse(savedCart));
+      if (savedCart) {
+        setCart(JSON.parse(savedCart));
+      }
+      // Only start mirroring to Firestore once we know what the
+      // real starting cart is — syncing before this point could
+      // wipe an existing Firestore cart with an empty one.
+      setHydrated(true);
     });
   }, []);
 
   useEffect(() => {
     localStorage.setItem("aarvya-cart", JSON.stringify(cart));
   }, [cart]);
+
+  // Mirror the cart to Firestore for logged-in users, so the
+  // abandoned-cart reminder job can see it server-side.
+  useEffect(() => {
+    if (!hydrated || loading || !user) return;
+
+    syncCartToFirestore(user.uid, cart).catch((error) => {
+      console.error("Failed to sync cart to Firestore:", error);
+    });
+  }, [hydrated, loading, user, cart]);
 
   useEffect(() => {
     if (loading) return; // wait until auth state has actually resolved
@@ -144,6 +160,12 @@ export function CartProvider({
 
   function clearCart() {
     setCart([]);
+
+    if (user) {
+      clearCartInFirestore(user.uid).catch((error) => {
+        console.error("Failed to clear Firestore cart:", error);
+      });
+    }
   }
 
   return (

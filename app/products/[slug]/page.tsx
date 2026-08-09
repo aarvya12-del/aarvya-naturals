@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getProductBySlug, getAllProductsFromFirestore } from "@/lib/firestoreProducts";
 import ProductPurchase from "@/components/ProductPurchase";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
+import ProductReviews from "@/components/ProductReviews";
 
 type Props = {
   params: Promise<{
@@ -239,6 +240,10 @@ export default async function ProductPage({ params }: Props) {
           </div>
 
         </section>
+
+        {/* Customer Reviews */}
+
+        <ProductReviews productSlug={product.slug} />
 
         {/* Storage */}
 

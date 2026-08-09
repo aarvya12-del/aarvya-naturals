@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
-import SocialLinks from "@/components/navbar/SocialLinks";
 
 import {
   ShoppingCart,
@@ -14,7 +13,6 @@ import {
   Heart,
   Package,
   MapPin,
-  MessageCircle,
   MessageSquarePlus,
   UserCircle,
 } from "@/components/Icons";
@@ -69,32 +67,47 @@ export default function UserMenu() {
   const closeMenu = () => setOpen(false);
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-5">
+
+      {/* Cart — sits to the left of Account/Login */}
+
+      <Link
+        href="/cart"
+        aria-label="Cart"
+        className="relative flex h-12 w-12 items-center justify-center rounded-full border border-[#0B3C8C]/70 text-[#0B3C8C] transition hover:border-[#0B3C8C] hover:bg-blue-50"
+      >
+        <ShoppingCart size={22} />
+
+        {totalItems > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#C9A227] text-[11px] font-bold text-white">
+            {totalItems}
+          </span>
+        )}
+      </Link>
+
+      {/* Divider */}
+      <div className="hidden h-8 w-px bg-gray-200 sm:block" />
 
       {/* Account */}
 
       {!loading &&
         (user ? (
-          <div
-            ref={menuRef}
-            className="relative"
-          >
+          <div ref={menuRef} className="relative">
             <button
               onClick={() => setOpen((prev) => !prev)}
-              className="flex items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-blue-50"
+              className="flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-blue-50"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0B3C8C] font-bold text-white">
                 {initials}
               </div>
 
-              <span className="font-semibold text-[#0B3C8C]">
-                {user.displayName ||
-                  user.email?.split("@")[0]}
+              <span className="hidden font-semibold text-[#0B3C8C] sm:inline">
+                {user.displayName || user.email?.split("@")[0]}
               </span>
 
               <ChevronDown
                 size={18}
-                className={`transition-transform duration-300 ${
+                className={`text-[#0B3C8C] transition-transform duration-300 ${
                   open ? "rotate-180" : ""
                 }`}
               />
@@ -143,6 +156,15 @@ export default function UserMenu() {
                 Addresses
               </Link>
 
+              <Link
+                href="/suggestions"
+                onClick={closeMenu}
+                className="flex items-center gap-3 px-5 py-4 transition hover:bg-blue-50"
+              >
+                <MessageSquarePlus size={20} />
+                Suggestions &amp; Feedback
+              </Link>
+
               <button
                 onClick={async () => {
                   closeMenu();
@@ -158,59 +180,11 @@ export default function UserMenu() {
         ) : (
           <Link
             href="/login"
-            className="font-semibold text-[#0B3C8C] transition hover:text-[#C9A227]"
+            className="rounded-full border border-[#0B3C8C]/70 px-5 py-2.5 font-semibold text-[#0B3C8C] transition hover:border-[#0B3C8C] hover:bg-blue-50"
           >
             Login
           </Link>
         ))}
-
-      {/* Cart */}
-
-      <Link
-        href="/cart"
-        className="relative flex h-12 w-12 items-center justify-center rounded-full border border-[#0B3C8C] transition hover:bg-blue-50"
-      >
-        <ShoppingCart
-          size={24}
-          className="text-[#0B3C8C]"
-        />
-
-        {totalItems > 0 && (
-          <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">
-            {totalItems}
-          </span>
-        )}
-      </Link>
-
-      {/* WhatsApp */}
-
-      <a
-        href="https://wa.me/916374626691?text=Hello%20Aarvya%20Naturals,%20I'm%20interested%20in%20your%20products."
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-2 rounded-full bg-green-600 px-6 py-3 font-semibold text-white shadow-lg transition hover:scale-105 hover:bg-green-700"
-      >
-        <MessageCircle size={20} />
-        WhatsApp
-      </a>
-
-      {/* Suggestions — after WhatsApp, out of the primary action cluster */}
-
-      <Link
-        href="/suggestions"
-        aria-label="Suggestions & Feedback"
-        title="Suggestions & Feedback"
-        className="flex h-12 w-12 items-center justify-center rounded-full border border-[#0B3C8C] transition hover:bg-blue-50"
-      >
-        <MessageSquarePlus
-          size={22}
-          className="text-[#0B3C8C]"
-        />
-      </Link>
-
-      {/* Social icons — last, least frequently used */}
-
-      <SocialLinks />
 
     </div>
   );

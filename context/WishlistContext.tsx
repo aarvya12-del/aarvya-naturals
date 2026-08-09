@@ -94,7 +94,13 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       await deleteDoc(ref);
     } else {
       setWishlist((prev) => [...prev, { slug, type }]);
-      await setDoc(ref, { slug, type, addedAt: serverTimestamp() });
+      await setDoc(ref, {
+        slug,
+        type,
+        addedAt: serverTimestamp(),
+        remindersSent: 0,
+        lastReminderAt: null,
+      });
     }
   }
 

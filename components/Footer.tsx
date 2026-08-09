@@ -49,12 +49,20 @@ export default function Footer() {
                 Combo Offers
               </Link>
 
+              <Link href="/health-benefits" className="block hover:text-yellow-400 transition">
+                Health Benefits
+              </Link>
+
               <Link href="/about" className="block hover:text-yellow-400 transition">
                 About Us
               </Link>
 
               <Link href="/contact" className="block hover:text-yellow-400 transition">
                 Contact
+              </Link>
+
+              <Link href="/suggestions" className="block hover:text-yellow-400 transition">
+                Suggestions &amp; Feedback
               </Link>
             </div>
           </div>

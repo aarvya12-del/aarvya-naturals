@@ -21,6 +21,9 @@ type OrderDoc = {
   paymentStatus?: string;
   orderStatus?: string;
   tracking?: TrackingInfo | null;
+  refundAmount?: number;
+  refundReason?: string | null;
+  refundedAt?: string;
   address?: {
     house: string;
     street: string;
@@ -86,6 +89,7 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderDoc[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [reorderedId, setReorderedId] = useState<string | null>(null);
+  const [expandedTracking, setExpandedTracking] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!loading && !user) {
@@ -115,6 +119,18 @@ export default function OrdersPage() {
     order.products.forEach((item) => addToCart(item));
     setReorderedId(order.id);
     setTimeout(() => setReorderedId(null), 2000);
+  }
+
+  function toggleTracking(orderId: string) {
+    setExpandedTracking((prev) => {
+      const next = new Set(prev);
+      if (next.has(orderId)) {
+        next.delete(orderId);
+      } else {
+        next.add(orderId);
+      }
+      return next;
+    });
   }
 
   if (loading) {
@@ -162,9 +178,13 @@ export default function OrdersPage() {
             {orders.map((order) => {
               const status = order.orderStatus ?? "Pending";
               const isCancelled = status === "Cancelled";
-              const isPending = status === "Pending" || status === "Confirmed" && PROGRESS_STEPS.indexOf(status) === -1;
+              const isRefunded =
+                order.paymentStatus === "Refunded" ||
+                order.paymentStatus === "Partially Refunded";
+              const isPendingStage = !PROGRESS_STEPS.includes(status) && !isCancelled;
               const showProgress = !isCancelled && PROGRESS_STEPS.includes(status);
               const itemCount = order.products.reduce((n, i) => n + i.quantity, 0);
+              const trackingOpen = expandedTracking.has(order.id);
 
               return (
                 <div key={order.id} className="rounded-3xl bg-white p-6 shadow-md">
@@ -195,7 +215,7 @@ export default function OrdersPage() {
                         className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
                           order.paymentStatus === "Paid"
                             ? "bg-green-100 text-green-700"
-                            : order.paymentStatus?.includes("Refund")
+                            : isRefunded
                             ? "bg-orange-100 text-orange-700"
                             : "bg-yellow-100 text-yellow-700"
                         }`}
@@ -208,10 +228,49 @@ export default function OrdersPage() {
                   {/* Status progress */}
                   {showProgress && <ProgressBar status={status} />}
 
-                  {isPending && !isCancelled && (
+                  {isPendingStage && (
                     <p className="mt-4 rounded-xl bg-yellow-50 px-4 py-2.5 text-sm font-medium text-yellow-700">
                       ⏳ Your order is being processed.
                     </p>
+                  )}
+
+                  {/* Refund detail — the actual amount, not just a badge */}
+                  {isRefunded && (
+                    <div className="mt-4 rounded-2xl border border-orange-200 bg-orange-50 p-5">
+                      <p className="font-semibold text-orange-800">
+                        💰 Refund {order.paymentStatus === "Refunded" ? "Completed" : "Processed"}
+                      </p>
+
+                      <div className="mt-2 space-y-1 text-sm text-orange-800">
+                        {typeof order.refundAmount === "number" && (
+                          <p>
+                            <span className="text-orange-600">Amount refunded:</span>{" "}
+                            <span className="font-semibold">₹{order.refundAmount}</span>
+                            {order.paymentStatus === "Partially Refunded" && (
+                              <span className="text-orange-600">
+                                {" "}(of ₹{order.grandTotal} paid)
+                              </span>
+                            )}
+                          </p>
+                        )}
+
+                        {order.refundedAt && (
+                          <p>
+                            <span className="text-orange-600">Date:</span>{" "}
+                            {new Date(order.refundedAt).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                            })}
+                          </p>
+                        )}
+                      </div>
+
+                      <p className="mt-3 text-xs text-orange-600">
+                        Refunds typically reflect in your original payment method
+                        within 5-7 business days.
+                      </p>
+                    </div>
                   )}
 
                   {/* Items with images */}
@@ -281,46 +340,71 @@ export default function OrdersPage() {
                     </div>
                   )}
 
-                  {/* Tracking */}
-                  {order.tracking?.trackingNumber && (
-                    <div className="mt-4 rounded-2xl bg-blue-50 p-5">
-                      <p className="font-semibold text-[#0B3C8C]">
-                        🚚 Shipment Tracking
-                      </p>
-
-                      <div className="mt-3 grid gap-2 text-sm text-gray-700 sm:grid-cols-2">
-                        {order.tracking.courier && (
-                          <p>
-                            <span className="text-gray-500">Courier:</span>{" "}
-                            {order.tracking.courier}
-                          </p>
-                        )}
-                        <p>
-                          <span className="text-gray-500">Tracking No:</span>{" "}
-                          {order.tracking.trackingNumber}
-                        </p>
-                        {order.tracking.dispatchDate && (
-                          <p>
-                            <span className="text-gray-500">Dispatched:</span>{" "}
-                            {new Date(
-                              order.tracking.dispatchDate
-                            ).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "long",
-                            })}
-                          </p>
-                        )}
-                      </div>
-
-                      {order.tracking.trackingUrl && (
-                        <a
-                          href={order.tracking.trackingUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-4 inline-block rounded-full bg-[#0B3C8C] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#082F6D]"
+                  {/* Tracking — always clickable, whether or not details exist yet */}
+                  {!isCancelled && (
+                    <div className="mt-4">
+                      <button
+                        onClick={() => toggleTracking(order.id)}
+                        className="flex w-full items-center justify-between rounded-2xl bg-blue-50 px-5 py-3.5 text-left transition hover:bg-blue-100"
+                      >
+                        <span className="font-semibold text-[#0B3C8C]">
+                          🚚 Tracking Status
+                        </span>
+                        <span
+                          className={`text-[#0B3C8C] transition-transform ${
+                            trackingOpen ? "rotate-180" : ""
+                          }`}
                         >
-                          Track Package →
-                        </a>
+                          ▾
+                        </span>
+                      </button>
+
+                      {trackingOpen && (
+                        <div className="mt-2 rounded-2xl border border-blue-100 bg-blue-50/50 p-5">
+                          {order.tracking?.trackingNumber ? (
+                            <>
+                              <div className="grid gap-2 text-sm text-gray-700 sm:grid-cols-2">
+                                {order.tracking.courier && (
+                                  <p>
+                                    <span className="text-gray-500">Courier:</span>{" "}
+                                    {order.tracking.courier}
+                                  </p>
+                                )}
+                                <p>
+                                  <span className="text-gray-500">Tracking No:</span>{" "}
+                                  {order.tracking.trackingNumber}
+                                </p>
+                                {order.tracking.dispatchDate && (
+                                  <p>
+                                    <span className="text-gray-500">Dispatched:</span>{" "}
+                                    {new Date(
+                                      order.tracking.dispatchDate
+                                    ).toLocaleDateString("en-IN", {
+                                      day: "numeric",
+                                      month: "long",
+                                    })}
+                                  </p>
+                                )}
+                              </div>
+
+                              {order.tracking.trackingUrl && (
+                                <a
+                                  href={order.tracking.trackingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="mt-4 inline-block rounded-full bg-[#0B3C8C] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#082F6D]"
+                                >
+                                  Track Package →
+                                </a>
+                              )}
+                            </>
+                          ) : (
+                            <p className="text-sm text-gray-500">
+                              Tracking details will appear here once your order
+                              ships — check back after it&apos;s packed.
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}

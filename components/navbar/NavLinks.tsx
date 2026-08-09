@@ -9,6 +9,7 @@ const navItems = [
   { name: "Home", href: "/" },
   { name: "Products", href: "/products" },
   { name: "Combo Offers", href: "/combo-offers" },
+  { name: "Health Benefits", href: "/health-benefits" },
   { name: "About", href: "/about" },
   { name: "Contact", href: "/contact" },
 ];
@@ -25,13 +26,13 @@ export default function NavLinks() {
 
   return (
     <>
-      {/* Desktop nav — unchanged */}
-      <nav className="hidden items-center gap-10 lg:flex">
+      {/* Desktop nav */}
+      <nav className="hidden items-center gap-8 lg:flex">
         {navItems.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className={`group relative text-lg font-semibold tracking-wide transition-all duration-300 ${
+            className={`group relative shrink-0 whitespace-nowrap text-lg font-semibold tracking-wide transition-all duration-300 ${
               pathname === item.href
                 ? "text-[#0B3C8C]"
                 : "text-gray-700 hover:text-[#0B3C8C]"

@@ -12,33 +12,42 @@ export default function Navbar() {
     <>
       <TrustBar />
 
-      <header className="sticky top-0 z-50 bg-white shadow-md relative">
+      <header className="sticky top-0 z-50 border-b border-[#C9A227]/30 bg-white shadow-sm relative">
 
-        <div className="mx-auto flex h-24 max-w-7xl items-center justify-between pl-3 pr-6 lg:pl-4 lg:pr-8">
+        <div className="mx-auto grid h-28 max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-4 pl-1 pr-4 lg:pl-2 lg:pr-6">
 
           {/* Logo */}
 
           <Link
             href="/"
-            className="mr-6 flex shrink-0 items-center transition duration-300 hover:scale-105"
+            className="flex shrink-0 items-center justify-self-start transition duration-300 hover:scale-105"
           >
             <Image
               src="/images/logo/logo-horizontal.png"
               alt="Aarvya Naturals"
-              width={340}
-              height={90}
+              width={380}
+              height={100}
               priority
-              className="h-20 w-auto object-contain"
+              className="h-24 w-auto object-contain"
             />
           </Link>
 
-          {/* Navigation */}
+          {/* Navigation — always visually centered in the header,
+              regardless of how wide the logo or the actions cluster
+              on either side end up being */}
 
-          <NavLinks />
+          <div className="justify-self-center">
+            <NavLinks />
+          </div>
 
-          {/* User Menu (includes cart, WhatsApp, suggestions, social icons) */}
+          {/* User Menu (account + cart only — WhatsApp is now a
+              floating button, Suggestions lives in the account menu,
+              and social links live in the footer, so this cluster
+              stays compact and never overflows) */}
 
-          <UserMenu />
+          <div className="justify-self-end">
+            <UserMenu />
+          </div>
 
         </div>
 

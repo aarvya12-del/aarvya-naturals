@@ -197,3 +197,120 @@ return resend.emails.send({
     `,
   });
 }
+// ----- Abandoned cart / wishlist reminder emails -----
+
+export type ReminderItem = {
+  name: string;
+  variant?: string;
+  price: number;
+  image: string;
+  url: string;
+  source: "cart" | "wishlist";
+};
+
+export type ReminderEmailData = {
+  customerName: string;
+  customerEmail: string;
+  items: ReminderItem[];
+  // Which reminder this is for this customer overall (1st, 2nd, ...) —
+  // used only to rotate the subject line so repeat emails don't look
+  // identical in an inbox.
+  reminderNumber: number;
+};
+
+const REMINDER_SUBJECTS = [
+  "🌿 You left something behind at Aarvya Naturals",
+  "Still thinking about it? Your picks are waiting 🌿",
+  "A little reminder from Aarvya Naturals 🌿",
+  "Your Aarvya Naturals favourites are still here",
+];
+
+export async function sendCartWishlistReminderEmail(
+  data: ReminderEmailData
+) {
+  const itemsHtml = data.items
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:12px 0;border-bottom:1px solid #f0f0f0;">
+          <table cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="padding-right:14px;">
+                <img src="${item.image}" width="64" height="64" style="border-radius:10px;object-fit:cover;" />
+              </td>
+              <td>
+                <strong>${item.name}</strong>${item.variant ? ` (${item.variant})` : ""}<br/>
+                <span style="color:#166534;font-weight:700;">₹${item.price}</span>
+                <span style="color:#9ca3af;font-size:12px;">
+                  &nbsp;•&nbsp;${item.source === "cart" ? "In your cart" : "In your wishlist"}
+                </span>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const subject =
+    REMINDER_SUBJECTS[(data.reminderNumber - 1) % REMINDER_SUBJECTS.length];
+
+  return resend.emails.send({
+    from: `Aarvya Naturals <${EMAILS.orders}>`,
+    to: data.customerEmail,
+    subject,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:30px;">
+
+        <h1 style="color:#166534;margin-bottom:0;">
+          🌿 Aarvya Naturals
+        </h1>
+
+        <p style="font-size:18px;">
+          Hi <strong>${data.customerName}</strong>,
+        </p>
+
+        <p>
+          You've still got a few premium picks waiting for you — grab them
+          before they're gone.
+        </p>
+
+        <table width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;">
+          ${itemsHtml}
+        </table>
+
+        <div style="text-align:center;margin:30px 0;">
+          <a href="https://aarvyanaturals.in/cart"
+             style="background:#0B3C8C;color:#fff;text-decoration:none;font-weight:700;padding:14px 32px;border-radius:999px;display:inline-block;">
+            Complete Your Order
+          </a>
+        </div>
+
+        <p>
+          Thank you for choosing Aarvya Naturals ❤️
+        </p>
+
+        <hr style="margin:25px 0;border:none;border-top:1px solid #e5e7eb;" />
+
+        <p style="font-size:12px;color:#6b7280;text-align:center;">
+          <a href="https://aarvyanaturals.in/shipping-policy" style="color:#0B3C8C;text-decoration:none;">Shipping &amp; Delivery</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/refund-policy" style="color:#0B3C8C;text-decoration:none;">Refund &amp; Return</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/privacy-policy" style="color:#0B3C8C;text-decoration:none;">Privacy Policy</a>
+        </p>
+
+        <p style="font-size:12px;color:#9ca3af;text-align:center;margin-top:10px;">
+          You're receiving this because you have items saved in your cart or
+          wishlist on Aarvya Naturals.
+        </p>
+
+        <p style="font-size:12px;color:#9ca3af;text-align:center;margin-top:4px;">
+          © ${new Date().getFullYear()} Aarvya Naturals. All Rights Reserved.
+        </p>
+
+      </div>
+    `,
+  });
+}
