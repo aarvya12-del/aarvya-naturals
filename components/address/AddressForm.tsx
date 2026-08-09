@@ -9,6 +9,8 @@ export interface Address {
   pincode: string;
   type: "Home" | "Office" | "Other";
   isDefault: boolean;
+  latitude?: number;
+  longitude?: number;
 }
 
 import { useState } from "react";
@@ -30,6 +32,8 @@ const emptyAddress: Address = {
   pincode: "",
   type: "Home",
   isDefault: false,
+  latitude: undefined,
+  longitude: undefined,
 };
 
 export default function AddressForm({
@@ -38,9 +42,38 @@ export default function AddressForm({
   onCancel,
 }: Props) {
   const [form, setForm] = useState<Address>(initialData);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
 
   const update = (key: keyof Address, value: any) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  function handleUseCurrentLocation() {
+    if (!("geolocation" in navigator)) {
+      setLocationError("Location isn't supported on this device/browser.");
+      return;
+    }
+
+    setLocating(true);
+    setLocationError("");
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        update("latitude", position.coords.latitude);
+        update("longitude", position.coords.longitude);
+        setLocating(false);
+      },
+      (error) => {
+        setLocating(false);
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? "Location permission denied. This is required to save an address."
+            : "Couldn't detect your location. Please try again."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
 
   const handleSubmit = () => {
     if (
@@ -55,6 +88,13 @@ export default function AddressForm({
       return;
     }
 
+    if (form.latitude == null || form.longitude == null) {
+      alert(
+        "Please tap \"Use My Current Location\" so we can save this address's exact location for delivery navigation."
+      );
+      return;
+    }
+
     onSave(form);
   };
 
@@ -63,6 +103,34 @@ export default function AddressForm({
       <h2 className="mb-6 text-3xl font-bold text-[#0B3C8C]">
         {initialData.fullName ? "Edit Address" : "Add Address"}
       </h2>
+
+      <button
+        type="button"
+        onClick={handleUseCurrentLocation}
+        disabled={locating}
+        className={`mb-6 flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+          form.latitude != null && form.longitude != null
+            ? "border-green-600 text-green-700 hover:bg-green-50"
+            : "border-[#0B3C8C] text-[#0B3C8C] hover:bg-blue-50"
+        }`}
+      >
+        📍 {locating
+          ? "Detecting your location..."
+          : form.latitude != null && form.longitude != null
+          ? "Location captured ✓ (tap to update)"
+          : "Use My Current Location *"}
+      </button>
+
+      {locationError && (
+        <p className="-mt-4 mb-6 text-sm text-red-600">{locationError}</p>
+      )}
+
+      {(form.latitude == null || form.longitude == null) && !locationError && (
+        <p className="-mt-4 mb-6 text-sm text-gray-500">
+          Required — this lets our delivery team navigate straight to this
+          address, even if you're not there when the order is delivered.
+        </p>
+      )}
 
       <div className="grid gap-5 md:grid-cols-2">
         <input className="rounded-xl border p-4" placeholder="Full Name *"

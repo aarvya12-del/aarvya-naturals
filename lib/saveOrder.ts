@@ -25,6 +25,8 @@ export type SaveOrderParams = {
     city: string;
     state: string;
     pincode: string;
+    latitude?: number;
+    longitude?: number;
   };
 
   products: CartItem[];
@@ -51,12 +53,19 @@ export async function saveOrder({
   razorpayOrderId,
   razorpayPaymentId,
 }: SaveOrderParams) {
+  const { latitude, longitude, ...restAddress } = address;
+
   const orderData = {
     userId,
 
     customer,
 
-    address,
+    address: {
+      ...restAddress,
+      ...(latitude !== undefined && longitude !== undefined
+        ? { latitude, longitude }
+        : {}),
+    },
 
     products,
 

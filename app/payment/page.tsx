@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 
@@ -30,6 +30,15 @@ export default function PaymentPage() {
 
   const [loading, setLoading] = useState(false);
 
+  // Defense-in-depth: if someone reaches /payment directly (skipping
+  // checkout/review) without a captured location, send them back —
+  // location is required for every order.
+  useEffect(() => {
+    if (address.latitude == null || address.longitude == null) {
+      router.replace("/checkout");
+    }
+  }, [address.latitude, address.longitude, router]);
+
   const subtotal = cart.reduce(
     (total, item) => total + item.price * item.quantity,
     0
@@ -38,6 +47,12 @@ export default function PaymentPage() {
   const grandTotal = subtotal + shippingCharge;
 
   async function handlePayment() {
+    if (address.latitude == null || address.longitude == null) {
+      alert("Location is required before placing your order.");
+      router.replace("/checkout");
+      return;
+    }
+
     if (typeof window === "undefined" || !window.Razorpay) {
       alert(
         "Unable to load Razorpay. Please refresh the page."
@@ -170,6 +185,8 @@ export default function PaymentPage() {
                   state: address.state,
                   pincode:
                     address.pincode,
+                  latitude: address.latitude,
+                  longitude: address.longitude,
                 },
 
                 products: cart,
@@ -324,7 +341,23 @@ try {
               : `Pay ₹${grandTotal}`}
           </button>
 
-          <p className="mt-4 text-center text-sm text-gray-500">
+          <p className="mt-4 text-center text-xs text-gray-500">
+            By placing this order, you agree to our{" "}
+            <a href="/terms-and-conditions" target="_blank" className="text-[#0B3C8C] hover:underline">
+              Terms &amp; Conditions
+            </a>
+            ,{" "}
+            <a href="/shipping-policy" target="_blank" className="text-[#0B3C8C] hover:underline">
+              Shipping &amp; Delivery
+            </a>{" "}
+            and{" "}
+            <a href="/refund-policy" target="_blank" className="text-[#0B3C8C] hover:underline">
+              Refund &amp; Return
+            </a>{" "}
+            policies.
+          </p>
+
+          <p className="mt-3 text-center text-sm text-gray-500">
             🔒 Secure payment powered by Razorpay
           </p>
         </div>

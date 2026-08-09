@@ -4,7 +4,7 @@ export default function Footer() {
   return (
     <footer className="bg-[#0B1F3A] text-white">
       <div className="max-w-7xl mx-auto px-6 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12">
 
           {/* Company */}
 
@@ -55,6 +55,36 @@ export default function Footer() {
 
               <Link href="/contact" className="block hover:text-yellow-400 transition">
                 Contact
+              </Link>
+            </div>
+          </div>
+
+          {/* Policies */}
+
+          <div>
+            <h3 className="text-xl font-semibold mb-6">
+              Policies
+            </h3>
+
+            <div className="space-y-4">
+              <Link href="/shipping-policy" className="block hover:text-yellow-400 transition">
+                Shipping &amp; Delivery
+              </Link>
+
+              <Link href="/refund-policy" className="block hover:text-yellow-400 transition">
+                Refund &amp; Return
+              </Link>
+
+              <Link href="/cancellation-policy" className="block hover:text-yellow-400 transition">
+                Cancellation Policy
+              </Link>
+
+              <Link href="/privacy-policy" className="block hover:text-yellow-400 transition">
+                Privacy Policy
+              </Link>
+
+              <Link href="/terms-and-conditions" className="block hover:text-yellow-400 transition">
+                Terms &amp; Conditions
               </Link>
             </div>
           </div>
@@ -131,15 +161,35 @@ export default function Footer() {
 
         {/* Bottom Strip */}
 
-        <div className="border-t border-blue-800 mt-14 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="border-t border-blue-800 mt-14 pt-8 flex flex-col gap-4">
 
-          <p className="text-gray-400 text-center md:text-left">
-            © {new Date().getFullYear()} Aarvya Naturals. All Rights Reserved.
-          </p>
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <p className="text-gray-400 text-center md:text-left">
+              © {new Date().getFullYear()} Aarvya Naturals. All Rights Reserved.
+            </p>
 
-          <p className="text-gray-400 text-center">
-            Freshly Packed • Premium Quality • Pan India Delivery
-          </p>
+            <p className="text-gray-400 text-center">
+              Freshly Packed • Premium Quality • Pan India Delivery
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-gray-400 border-t border-blue-900 pt-4">
+            <Link href="/privacy-policy" className="hover:text-yellow-400 transition">
+              Privacy Policy
+            </Link>
+            <Link href="/terms-and-conditions" className="hover:text-yellow-400 transition">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/shipping-policy" className="hover:text-yellow-400 transition">
+              Shipping Policy
+            </Link>
+            <Link href="/refund-policy" className="hover:text-yellow-400 transition">
+              Refund Policy
+            </Link>
+            <Link href="/cancellation-policy" className="hover:text-yellow-400 transition">
+              Cancellation Policy
+            </Link>
+          </div>
 
         </div>
 

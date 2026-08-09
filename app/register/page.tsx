@@ -106,6 +106,18 @@ export default function RegisterPage() {
             <button disabled={loading} className="w-full rounded-xl bg-[#0B3C8C] py-4 font-semibold text-white">{loading?"Creating Account...":"Create Account"}</button>
           </form>
 
+          <p className="mt-4 text-center text-xs text-gray-500">
+            By creating an account, you agree to our{" "}
+            <a href="/terms-and-conditions" target="_blank" className="text-[#0B3C8C] hover:underline">
+              Terms &amp; Conditions
+            </a>{" "}
+            and{" "}
+            <a href="/privacy-policy" target="_blank" className="text-[#0B3C8C] hover:underline">
+              Privacy Policy
+            </a>
+            .
+          </p>
+
           <button onClick={googleSignup} disabled={loading} className="mt-5 w-full rounded-xl border-2 border-gray-300 py-4 font-semibold">
             Continue with Google
           </button>

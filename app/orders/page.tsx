@@ -1,40 +1,91 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
 import type { CartItem } from "@/context/CartContext";
 import type { TrackingInfo } from "@/lib/orderStatus";
 
 type OrderDoc = {
   id: string;
   products: CartItem[];
+  subtotal?: number;
+  shipping?: number;
   grandTotal: number;
   paymentStatus?: string;
   orderStatus?: string;
   tracking?: TrackingInfo | null;
+  address?: {
+    house: string;
+    street: string;
+    area: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
   createdAt?: { toDate: () => Date };
 };
 
-const STATUS_STYLES: Record<string, string> = {
-  Pending: "bg-yellow-100 text-yellow-700",
-  Confirmed: "bg-blue-100 text-blue-700",
-  Packed: "bg-indigo-100 text-indigo-700",
-  Shipped: "bg-purple-100 text-purple-700",
-  Delivered: "bg-green-100 text-green-700",
-  Cancelled: "bg-red-100 text-red-700",
-};
+const PROGRESS_STEPS = ["Confirmed", "Packed", "Shipped", "Delivered"];
+
+function ProgressBar({ status }: { status: string }) {
+  const currentIndex = PROGRESS_STEPS.indexOf(status);
+
+  return (
+    <div className="mt-5 flex items-center">
+      {PROGRESS_STEPS.map((step, i) => {
+        const reached = currentIndex >= i;
+        const isLast = i === PROGRESS_STEPS.length - 1;
+
+        return (
+          <div key={step} className="flex flex-1 items-center last:flex-none">
+            <div className="flex flex-col items-center">
+              <div
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
+                  reached
+                    ? "bg-[#0B3C8C] text-white"
+                    : "bg-gray-200 text-gray-400"
+                }`}
+              >
+                {reached ? "✓" : i + 1}
+              </div>
+              <span
+                className={`mt-1.5 text-[11px] font-medium ${
+                  reached ? "text-[#0B3C8C]" : "text-gray-400"
+                }`}
+              >
+                {step}
+              </span>
+            </div>
+
+            {!isLast && (
+              <div
+                className={`mx-1 h-0.5 flex-1 ${
+                  currentIndex > i ? "bg-[#0B3C8C]" : "bg-gray-200"
+                }`}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function OrdersPage() {
   const { user, loading } = useAuth();
+  const { addToCart } = useCart();
   const router = useRouter();
 
   const [orders, setOrders] = useState<OrderDoc[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
+  const [reorderedId, setReorderedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -60,12 +111,16 @@ export default function OrdersPage() {
     loadOrders();
   }, [user]);
 
+  function handleReorder(order: OrderDoc) {
+    order.products.forEach((item) => addToCart(item));
+    setReorderedId(order.id);
+    setTimeout(() => setReorderedId(null), 2000);
+  }
+
   if (loading) {
     return (
-      <main className="min-h-screen flex items-center justify-center">
-        <h1 className="text-2xl font-semibold text-[#0B3C8C]">
-          Loading...
-        </h1>
+      <main className="flex min-h-screen items-center justify-center">
+        <h1 className="text-2xl font-semibold text-[#0B3C8C]">Loading...</h1>
       </main>
     );
   }
@@ -74,13 +129,8 @@ export default function OrdersPage() {
 
   return (
     <main className="min-h-screen bg-[#F8F6F1] py-12 px-6">
-
       <div className="mx-auto max-w-5xl">
-
-        <h1 className="text-4xl font-bold text-[#0B3C8C]">
-          📦 My Orders
-        </h1>
-
+        <h1 className="text-4xl font-bold text-[#0B3C8C]">📦 My Orders</h1>
         <p className="mt-2 text-gray-600">
           Track your purchases and view your order history.
         </p>
@@ -91,85 +141,94 @@ export default function OrdersPage() {
           </div>
         ) : orders.length === 0 ? (
           <div className="mt-10 rounded-3xl bg-white p-16 text-center shadow-xl">
-
-            <div className="text-7xl">
-              📦
-            </div>
-
+            <div className="text-7xl">📦</div>
             <h2 className="mt-6 text-3xl font-bold text-gray-800">
               No Orders Yet
             </h2>
-
             <p className="mx-auto mt-4 max-w-xl text-gray-500">
-              Looks like you haven't placed any orders yet.
-              Explore our premium dry fruits and healthy snacks to begin your wellness journey.
+              Looks like you haven&apos;t placed any orders yet. Explore our
+              premium dry fruits and healthy snacks to begin your wellness
+              journey.
             </p>
-
             <Link
               href="/products"
               className="mt-10 inline-block rounded-xl bg-[#0B3C8C] px-8 py-4 font-semibold text-white transition hover:bg-[#082F6D]"
             >
               Shop Now
             </Link>
-
           </div>
         ) : (
           <div className="mt-10 space-y-6">
-
             {orders.map((order) => {
               const status = order.orderStatus ?? "Pending";
-              const statusStyle =
-                STATUS_STYLES[status] ?? "bg-gray-100 text-gray-700";
+              const isCancelled = status === "Cancelled";
+              const isPending = status === "Pending" || status === "Confirmed" && PROGRESS_STEPS.indexOf(status) === -1;
+              const showProgress = !isCancelled && PROGRESS_STEPS.includes(status);
+              const itemCount = order.products.reduce((n, i) => n + i.quantity, 0);
 
               return (
-                <div
-                  key={order.id}
-                  className="rounded-3xl bg-white p-6 shadow-md"
-                >
+                <div key={order.id} className="rounded-3xl bg-white p-6 shadow-md">
 
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-
+                  {/* Header */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm font-medium text-gray-700">
                         {order.createdAt?.toDate?.().toLocaleDateString(
                           "en-IN",
                           { day: "numeric", month: "long", year: "numeric" }
                         ) ?? "—"}
                       </p>
-                      <p className="mt-1 text-xs text-gray-400">
-                        Order #{order.id.slice(0, 8).toUpperCase()}
+                      <p className="mt-0.5 text-xs text-gray-400">
+                        Order #{order.id.slice(0, 8).toUpperCase()} · {itemCount}{" "}
+                        item{itemCount !== 1 ? "s" : ""}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`rounded-full px-4 py-1.5 text-sm font-semibold ${statusStyle}`}
-                      >
-                        {status}
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isCancelled && (
+                        <span className="rounded-full bg-red-100 px-4 py-1.5 text-sm font-semibold text-red-700">
+                          Cancelled
+                        </span>
+                      )}
 
                       <span
                         className={`rounded-full px-4 py-1.5 text-sm font-semibold ${
                           order.paymentStatus === "Paid"
                             ? "bg-green-100 text-green-700"
+                            : order.paymentStatus?.includes("Refund")
+                            ? "bg-orange-100 text-orange-700"
                             : "bg-yellow-100 text-yellow-700"
                         }`}
                       >
                         {order.paymentStatus ?? "Pending"}
                       </span>
                     </div>
-
                   </div>
 
-                  {/* Items */}
+                  {/* Status progress */}
+                  {showProgress && <ProgressBar status={status} />}
 
+                  {isPending && !isCancelled && (
+                    <p className="mt-4 rounded-xl bg-yellow-50 px-4 py-2.5 text-sm font-medium text-yellow-700">
+                      ⏳ Your order is being processed.
+                    </p>
+                  )}
+
+                  {/* Items with images */}
                   <div className="mt-5 divide-y divide-gray-100 border-y border-gray-100">
                     {order.products.map((item, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between py-3"
-                      >
-                        <div>
+                      <div key={i} className="flex items-center gap-4 py-4">
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gray-50">
+                          <Image
+                            src={item.image}
+                            alt={item.name}
+                            fill
+                            sizes="64px"
+                            className="object-cover"
+                          />
+                        </div>
+
+                        <div className="flex-1">
                           <p className="font-medium text-gray-800">
                             {item.name}
                           </p>
@@ -177,6 +236,7 @@ export default function OrdersPage() {
                             {item.variant} × {item.quantity}
                           </p>
                         </div>
+
                         <p className="font-semibold text-gray-700">
                           ₹{item.price * item.quantity}
                         </p>
@@ -184,18 +244,46 @@ export default function OrdersPage() {
                     ))}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-gray-600">Total</span>
-                    <span className="text-xl font-bold text-[#0B3C8C]">
-                      ₹{order.grandTotal}
-                    </span>
+                  {/* Price breakdown */}
+                  <div className="mt-4 space-y-1.5 text-sm">
+                    {typeof order.subtotal === "number" && (
+                      <div className="flex justify-between text-gray-500">
+                        <span>Subtotal</span>
+                        <span>₹{order.subtotal}</span>
+                      </div>
+                    )}
+                    {typeof order.shipping === "number" && (
+                      <div className="flex justify-between text-gray-500">
+                        <span>Shipping</span>
+                        <span>{order.shipping === 0 ? "FREE" : `₹${order.shipping}`}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-gray-600">Total</span>
+                      <span className="text-xl font-bold text-[#0B3C8C]">
+                        ₹{order.grandTotal}
+                      </span>
+                    </div>
                   </div>
 
+                  {/* Delivery address */}
+                  {order.address && (
+                    <div className="mt-4 rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">
+                      <p className="font-semibold text-gray-700">Delivered to</p>
+                      <p className="mt-1">
+                        {order.address.house}, {order.address.street}
+                        {order.address.area ? `, ${order.address.area}` : ""}
+                      </p>
+                      <p>
+                        {order.address.city}, {order.address.state} —{" "}
+                        {order.address.pincode}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Tracking */}
-
                   {order.tracking?.trackingNumber && (
-                    <div className="mt-5 rounded-2xl bg-blue-50 p-5">
-
+                    <div className="mt-4 rounded-2xl bg-blue-50 p-5">
                       <p className="font-semibold text-[#0B3C8C]">
                         🚚 Shipment Tracking
                       </p>
@@ -207,12 +295,10 @@ export default function OrdersPage() {
                             {order.tracking.courier}
                           </p>
                         )}
-
                         <p>
                           <span className="text-gray-500">Tracking No:</span>{" "}
                           {order.tracking.trackingNumber}
                         </p>
-
                         {order.tracking.dispatchDate && (
                           <p>
                             <span className="text-gray-500">Dispatched:</span>{" "}
@@ -236,19 +322,36 @@ export default function OrdersPage() {
                           Track Package →
                         </a>
                       )}
-
                     </div>
                   )}
+
+                  {/* Actions */}
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <button
+                      onClick={() => handleReorder(order)}
+                      className={`rounded-full px-6 py-2.5 text-sm font-semibold transition ${
+                        reorderedId === order.id
+                          ? "bg-green-600 text-white"
+                          : "border border-[#0B3C8C] text-[#0B3C8C] hover:bg-blue-50"
+                      }`}
+                    >
+                      {reorderedId === order.id ? "Added to Cart ✓" : "🔁 Reorder"}
+                    </button>
+
+                    <Link
+                      href="/contact"
+                      className="rounded-full border border-gray-300 px-6 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50"
+                    >
+                      Need Help?
+                    </Link>
+                  </div>
 
                 </div>
               );
             })}
-
           </div>
         )}
-
       </div>
-
     </main>
   );
 }

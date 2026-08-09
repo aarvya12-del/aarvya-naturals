@@ -84,6 +84,24 @@ export async function sendOrderConfirmationEmail(
           Thank you for choosing Aarvya Naturals ❤️
         </p>
 
+        <hr style="margin:25px 0;border:none;border-top:1px solid #e5e7eb;" />
+
+        <p style="font-size:12px;color:#6b7280;text-align:center;">
+          <a href="https://aarvyanaturals.in/shipping-policy" style="color:#0B3C8C;text-decoration:none;">Shipping &amp; Delivery</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/refund-policy" style="color:#0B3C8C;text-decoration:none;">Refund &amp; Return</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/cancellation-policy" style="color:#0B3C8C;text-decoration:none;">Cancellation</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/privacy-policy" style="color:#0B3C8C;text-decoration:none;">Privacy Policy</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/terms-and-conditions" style="color:#0B3C8C;text-decoration:none;">Terms &amp; Conditions</a>
+        </p>
+
+        <p style="font-size:12px;color:#9ca3af;text-align:center;margin-top:10px;">
+          © ${new Date().getFullYear()} Aarvya Naturals. All Rights Reserved.
+        </p>
+
       </div>
     `,
   });

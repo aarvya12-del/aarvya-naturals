@@ -1,80 +1,86 @@
+import Breadcrumb from "@/components/Breadcrumb";
+import { Mail, Phone, MapPin, MessageCircle } from "@/components/Icons";
+
 export default function ContactPage() {
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-gray-50 pb-20">
+      <div className="mx-auto max-w-7xl px-6 pt-8">
+        <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Contact" }]} />
 
-      {/* Hero */}
-      <section className="bg-blue-900 text-white py-20">
-        <div className="max-w-6xl mx-auto px-6 text-center">
-          <h1 className="text-5xl font-bold">Contact Us</h1>
+        {/* Title */}
+        <div className="mt-5">
+          <h1 className="text-3xl font-extrabold text-gray-900 sm:text-4xl">
+            Contact Us
+          </h1>
 
-          <p className="mt-6 text-xl text-blue-100">
-            We'd love to hear from you.
-          </p>
+          <p className="mt-3 text-gray-500">We&apos;d love to hear from you.</p>
         </div>
-      </section>
 
-      {/* Contact Section */}
-      <section className="max-w-6xl mx-auto px-6 py-20">
-
-        <div className="grid md:grid-cols-2 gap-10">
+        {/* Contact Section */}
+        <div className="mt-10 grid gap-8 md:grid-cols-2">
 
           {/* Contact Details */}
-          <div className="bg-gray-100 rounded-3xl p-10 shadow-sm">
-
-            <h2 className="text-3xl font-bold text-blue-900 mb-8">
+          <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm sm:p-10">
+            <h2 className="text-2xl font-bold text-[#0B3C8C]">
               Contact Information
             </h2>
 
-            <div className="space-y-6 text-gray-700">
-
-              <div>
-                <h3 className="font-semibold text-lg text-blue-900">
-                  Email
-                </h3>
-                <p>aarvya12@gmail.com</p>
+            <div className="mt-7 space-y-6">
+              <div className="flex items-start gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                  <Mail size={20} className="text-[#0B3C8C]" />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Email</h3>
+                  <p className="text-gray-600">aarvya12@gmail.com</p>
+                </div>
               </div>
 
-              <div>
-                <h3 className="font-semibold text-lg text-blue-900">
-                  Phone / WhatsApp
-                </h3>
-                <p>+91 63746 26691</p>
+              <div className="flex items-start gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                  <Phone size={20} className="text-[#0B3C8C]" />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Phone / WhatsApp</h3>
+                  <p className="text-gray-600">+91 63746 26691</p>
+                </div>
               </div>
 
-              <div>
-                <h3 className="font-semibold text-lg text-blue-900">
-                  Address
-                </h3>
-                <p>
-                  Ammankovil,
-                  <br />
-                  Saravanampatti,
-                  <br />
-                  Coimbatore - 641035
-                </p>
+              <div className="flex items-start gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                  <MapPin size={20} className="text-[#0B3C8C]" />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Address</h3>
+                  <p className="text-gray-600">
+                    Ammankovil,
+                    <br />
+                    Saravanampatti,
+                    <br />
+                    Coimbatore - 641035
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <h3 className="font-semibold text-lg text-blue-900">
-                  Working Hours
-                </h3>
-                <p>10:00 AM - 9:00 PM</p>
+              <div className="flex items-start gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
+                  <MessageCircle size={20} className="text-[#0B3C8C]" />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Working Hours</h3>
+                  <p className="text-gray-600">10:00 AM - 9:00 PM</p>
+                </div>
               </div>
-
             </div>
-
           </div>
 
           {/* WhatsApp Card */}
-          <div className="bg-blue-900 text-white rounded-3xl p-10 shadow-lg">
+          <div className="flex flex-col rounded-2xl border border-gray-200 bg-[#0B3C8C] p-8 text-white shadow-sm sm:p-10">
+            <h2 className="text-2xl font-bold">Order via WhatsApp</h2>
 
-            <h2 className="text-3xl font-bold mb-8">
-              Order via WhatsApp
-            </h2>
-
-            <p className="text-blue-100 leading-8">
+            <p className="mt-5 flex-1 leading-8 text-blue-100">
               Looking for premium dry fruits, healthy seeds or carefully
-              curated healthy products? Send us a message and we'll help
+              curated healthy products? Send us a message and we&apos;ll help
               you choose the perfect products for your needs.
             </p>
 
@@ -82,17 +88,15 @@ export default function ContactPage() {
               href="https://wa.me/916374626691?text=Hello%20Aarvya%20Naturals,%20I'm%20interested%20in%20your%20products."
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-block mt-10 bg-green-600 hover:bg-green-700 px-8 py-4 rounded-full font-semibold transition"
+              className="mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-green-600 px-8 py-3.5 font-semibold transition hover:bg-green-700"
             >
+              <MessageCircle size={18} />
               Chat on WhatsApp
             </a>
-
           </div>
 
         </div>
-
-      </section>
-
+      </div>
     </main>
   );
 }

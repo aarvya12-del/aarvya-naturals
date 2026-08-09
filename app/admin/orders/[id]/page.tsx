@@ -20,6 +20,8 @@ type OrderDetail = {
     city: string;
     state: string;
     pincode: string;
+    latitude?: number;
+    longitude?: number;
   };
   products: CartItem[];
   subtotal: number;
@@ -331,17 +333,29 @@ export default function AdminOrderDetailPage() {
     </a>
 
     <a
-      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        `${order.address.house}, ${order.address.street}, ${
-          order.address.area ?? ""
-        }, ${order.address.city}, ${order.address.state} ${order.address.pincode}`
-      )}`}
+      href={
+        order.address.latitude != null && order.address.longitude != null
+          ? `https://www.google.com/maps/dir/?api=1&destination=${order.address.latitude},${order.address.longitude}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+              `${order.address.house}, ${order.address.street}, ${
+                order.address.area ?? ""
+              }, ${order.address.city}, ${order.address.state} ${order.address.pincode}`
+            )}`
+      }
       target="_blank"
       rel="noopener noreferrer"
       className="rounded-full bg-[#0B3C8C] px-4 py-2 text-sm font-semibold text-white hover:bg-[#082f6a]"
     >
-      📍 Open in Google Maps
+      {order.address.latitude != null && order.address.longitude != null
+        ? "🧭 Navigate to Customer"
+        : "📍 Open in Google Maps"}
     </a>
+
+    {order.address.latitude == null && (
+      <span className="flex items-center text-xs text-gray-400">
+        No precise location saved for this order — using address search.
+      </span>
+    )}
 
   </div>
 

@@ -19,6 +19,9 @@ export type CheckoutAddress = {
   city: string;
   state: string;
   pincode: string;
+
+  latitude?: number;
+  longitude?: number;
 };
 
 const emptyAddress: CheckoutAddress = {
@@ -33,6 +36,9 @@ const emptyAddress: CheckoutAddress = {
   city: "",
   state: "",
   pincode: "",
+
+  latitude: undefined,
+  longitude: undefined,
 };
 
 type CheckoutContextType = {

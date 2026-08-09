@@ -9,12 +9,14 @@ type Props = {
   shipping?: number;
   shippingCalculated?: boolean;
   shippingInfo?: ShippingResult;
+  locationReady?: boolean;
 };
 
 export default function OrderSummary({
   shipping = 0,
   shippingCalculated = false,
   shippingInfo,
+  locationReady = true,
 }: Props) {
   const { cart } = useCart();
 
@@ -152,15 +154,22 @@ export default function OrderSummary({
       </div>
 
       <Link
-        href="/review"
+        href={cart.length === 0 || !shippingCalculated || !locationReady ? "#" : "/review"}
+        aria-disabled={cart.length === 0 || !shippingCalculated || !locationReady}
         className={`mt-16 block w-full rounded-full py-4 text-center text-lg font-bold transition ${
-          cart.length === 0 || !shippingCalculated
+          cart.length === 0 || !shippingCalculated || !locationReady
             ? "pointer-events-none cursor-not-allowed bg-gray-300 text-gray-600"
             : "bg-white text-[#0B3C8C] hover:bg-blue-100"
         }`}
       >
         Review & Continue
       </Link>
+
+      {!locationReady && cart.length > 0 && (
+        <p className="mt-4 text-center text-sm text-blue-100">
+          Location access is required before you can continue.
+        </p>
+      )}
 
     </div>
   );

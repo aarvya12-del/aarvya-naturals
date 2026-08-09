@@ -18,7 +18,9 @@ export default function ReviewPage() {
   const canProceed =
     cart.length > 0 &&
     shippingCalculated &&
-    !!address.fullName;
+    !!address.fullName &&
+    address.latitude != null &&
+    address.longitude != null;
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] py-16">
@@ -70,6 +72,16 @@ export default function ReviewPage() {
                   </p>
 
                   <p>{address.state}</p>
+
+                  {address.latitude != null && address.longitude != null ? (
+                    <p className="mt-2 text-sm font-semibold text-green-700">
+                      📍 Exact location saved for delivery navigation
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-sm font-semibold text-red-600">
+                      📍 Location not captured yet
+                    </p>
+                  )}
 
                 </div>
               ) : (
@@ -189,6 +201,16 @@ export default function ReviewPage() {
                   >
                     Continue to Payment
                   </button>
+                )}
+
+                {!canProceed && !!address.fullName && (address.latitude == null || address.longitude == null) && (
+                  <p className="mt-3 text-center text-sm text-blue-100">
+                    Location access is required —{" "}
+                    <Link href="/checkout" className="underline">
+                      go back to checkout
+                    </Link>{" "}
+                    and allow location access.
+                  </p>
                 )}
 
               </div>

@@ -10,6 +10,7 @@ import {
 import { calculateShipping } from "@/lib/shipping";
 import { useCart } from "@/context/CartContext";
 import { lookupPincode } from "@/lib/pincode";
+import { requestCurrentLocation } from "@/lib/geolocation";
 
 type Address = {
   fullName: string;
@@ -23,6 +24,9 @@ type Address = {
   city: string;
   state: string;
   pincode: string;
+
+  latitude?: number;
+  longitude?: number;
 };
 
 type Props = {
@@ -41,7 +45,33 @@ export default function AddressForm({
   const [loadingPincode, setLoadingPincode] = useState(false);
   const [pincodeError, setPincodeError] = useState("");
   const [localities, setLocalities] = useState<string[]>([]);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
   const { cart } = useCart();
+
+  function handleUseCurrentLocation() {
+    setLocating(true);
+    setLocationError("");
+
+    requestCurrentLocation().then((result) => {
+      setLocating(false);
+
+      if (!result.success) {
+        setLocationError(
+          result.message.includes("denied")
+            ? "Location permission denied. Please allow location access to continue — it's required so our delivery team can reach you."
+            : `${result.message} Please try again.`
+        );
+        return;
+      }
+
+      setAddress((prev) => ({
+        ...prev,
+        latitude: result.coords.latitude,
+        longitude: result.coords.longitude,
+      }));
+    });
+  }
 
   async function handleChange(
     e: React.ChangeEvent<HTMLInputElement>
@@ -147,6 +177,39 @@ setAddress((prev) => ({
       <p className="mt-2 text-gray-600">
         Please enter your delivery details.
       </p>
+
+      <button
+        type="button"
+        onClick={handleUseCurrentLocation}
+        disabled={locating}
+        className={`mt-5 flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+          address.latitude != null && address.longitude != null
+            ? "border-green-600 text-green-700 hover:bg-green-50"
+            : "border-[#0B3C8C] text-[#0B3C8C] hover:bg-blue-50"
+        }`}
+      >
+        📍 {locating
+          ? "Detecting your location..."
+          : address.latitude && address.longitude
+          ? "Location captured ✓ (tap to update)"
+          : "Use My Current Location *"}
+      </button>
+
+      {locationError && (
+        <p className="mt-2 text-sm text-red-600">{locationError}</p>
+      )}
+
+      {address.latitude && address.longitude && !locationError && (
+        <p className="mt-2 text-sm text-green-700">
+          This lets our delivery team navigate straight to your door.
+        </p>
+      )}
+
+      {!address.latitude && !address.longitude && !locationError && !locating && (
+        <p className="mt-2 text-sm text-gray-500">
+          Required — please allow location access to place your order.
+        </p>
+      )}
 
       <div className="mt-8 grid gap-6">
 

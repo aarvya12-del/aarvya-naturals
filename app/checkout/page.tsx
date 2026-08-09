@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 
 import AddressForm from "@/components/AddressForm";
@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { db } from "@/lib/firebase";
 import { calculateShipping } from "@/lib/shipping";
+import { requestCurrentLocation } from "@/lib/geolocation";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
@@ -24,6 +25,10 @@ export default function CheckoutPage() {
   shippingCalculated,
   setShippingCalculated,
 } = useCheckout();
+
+  const [autoDetecting, setAutoDetecting] = useState(false);
+  const [autoDetectError, setAutoDetectError] = useState("");
+  const [addressLoadAttempted, setAddressLoadAttempted] = useState(false);
 
 const subtotal = useMemo(() => {
   return cart.reduce(
@@ -41,7 +46,10 @@ const shippingInfo = calculateShipping(
 
   useEffect(() => {
     async function loadDefaultAddress() {
-      if (!user) return;
+      if (!user) {
+        setAddressLoadAttempted(true);
+        return;
+      }
 
       const q = query(
         collection(db, "users", user.uid, "addresses"),
@@ -50,7 +58,10 @@ const shippingInfo = calculateShipping(
 
       const snap = await getDocs(q);
 
-      if (snap.empty) return;
+      if (snap.empty) {
+        setAddressLoadAttempted(true);
+        return;
+      }
 
       // Find default address first
       const docs = snap.docs.map((doc) => doc.data());
@@ -70,6 +81,13 @@ const shippingInfo = calculateShipping(
         city: selected.city,
         state: selected.state,
         pincode: selected.pincode,
+
+        // A saved address already has its own coordinates (captured
+        // once, while the customer was physically there) — reuse them
+        // directly so we don't need a fresh live-location prompt for
+        // an order placed while the customer is away from that address.
+        latitude: selected.latitude,
+        longitude: selected.longitude,
       };
 
       setAddress(checkoutAddress);
@@ -86,6 +104,7 @@ const shippingInfo = calculateShipping(
 
       setShippingCharge(shipping.charge);
       setShippingCalculated(true);
+      setAddressLoadAttempted(true);
     }
 
     loadDefaultAddress();
@@ -96,6 +115,45 @@ const shippingInfo = calculateShipping(
     setShippingCharge,
     setShippingCalculated,
   ]);
+
+  // Only once we know whether a saved address (and its coordinates)
+  // exists do we consider auto-prompting for a fresh location — this
+  // avoids firing the browser's permission prompt before a saved
+  // address's own coordinates have had a chance to load in.
+  useEffect(() => {
+    if (!addressLoadAttempted) return;
+    if (address.latitude != null && address.longitude != null) return;
+    if (autoDetecting) return;
+
+    let cancelled = false;
+    setAutoDetecting(true);
+    setAutoDetectError("");
+
+    requestCurrentLocation().then((result) => {
+      if (cancelled) return;
+      setAutoDetecting(false);
+
+      if (!result.success) {
+        setAutoDetectError(result.message);
+        return;
+      }
+
+      setAddress((prev) => ({
+        ...prev,
+        latitude: result.coords.latitude,
+        longitude: result.coords.longitude,
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // Only re-run this when we still don't have coordinates — the
+    // effect itself sets them, which naturally stops it from repeating.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addressLoadAttempted, address.latitude, address.longitude]);
+
+  const locationReady = address.latitude != null && address.longitude != null;
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] py-16">
@@ -110,6 +168,16 @@ const shippingInfo = calculateShipping(
           <p className="mt-4 text-lg text-gray-600">
             Complete your delivery details to continue with your order.
           </p>
+
+          {!locationReady && (
+            <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-blue-200 bg-blue-50 px-6 py-4 text-sm text-blue-900">
+              {autoDetecting
+                ? "📍 Detecting your delivery location — please allow location access when prompted…"
+                : autoDetectError
+                ? `📍 ${autoDetectError} Location is required to place an order — please tap "Use My Current Location" below.`
+                : "📍 Location is required to place an order."}
+            </div>
+          )}
 
         </div>
 
@@ -132,6 +200,7 @@ const shippingInfo = calculateShipping(
   shipping={shippingCharge}
   shippingCalculated={shippingCalculated}
   shippingInfo={shippingInfo}
+  locationReady={locationReady}
 />
 
           </div>
