@@ -55,29 +55,34 @@ export default function TrustBar() {
             wide screens, balancing the social icons on the right */}
         <div className="hidden w-24 lg:block" />
 
-        {/* Mobile: one item at a time, auto-rotating, fixed height so
-            nothing shifts layout below it */}
-        <div className="relative h-5 w-full max-w-xs overflow-hidden sm:hidden">
-          {items.map((item, index) => {
-            const Icon = item.icon;
+        {/* Mobile: rotating ticker + compact social icons share one row */}
+        <div className="flex w-full items-center justify-between gap-3 sm:hidden">
+          <div className="relative h-5 min-w-0 flex-1 overflow-hidden">
+            {items.map((item, index) => {
+              const Icon = item.icon;
 
-            return (
-              <div
-                key={item.text}
-                className={`absolute inset-0 flex items-center justify-center gap-2 text-xs font-medium tracking-wide transition-all duration-500 ${
-                  index === activeIndex
-                    ? "translate-y-0 opacity-100"
-                    : "translate-y-1 opacity-0"
-                }`}
-              >
-                <Icon
-                  size={15}
-                  className="shrink-0 text-[#FFD54F]"
-                />
-                <span className="truncate">{item.text}</span>
-              </div>
-            );
-          })}
+              return (
+                <div
+                  key={item.text}
+                  className={`absolute inset-0 flex items-center justify-start gap-2 text-xs font-medium tracking-wide transition-all duration-500 ${
+                    index === activeIndex
+                      ? "translate-y-0 opacity-100"
+                      : "translate-y-1 opacity-0"
+                  }`}
+                >
+                  <Icon
+                    size={15}
+                    className="shrink-0 text-[#FFD54F]"
+                  />
+                  <span className="truncate">{item.text}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="shrink-0 border-l border-white/20 pl-3">
+            <SocialLinks variant="light" size="sm" />
+          </div>
         </div>
 
         {/* Tablet & desktop: full row, unchanged */}
