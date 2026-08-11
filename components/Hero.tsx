@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export default function Hero() {
   return (
-    <section className="relative min-h-[92vh] overflow-hidden">
+    <section className="relative hidden min-h-[92vh] overflow-hidden md:block">
 
       {/* Background */}
 

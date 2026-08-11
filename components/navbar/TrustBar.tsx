@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Leaf,
   BadgeCheck,
@@ -33,16 +34,54 @@ export default function TrustBar() {
     },
   ];
 
+  // Mobile only: rotate through one item at a time instead of
+  // wrapping the whole strip onto two lines and eating vertical space.
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setActiveIndex((i) => (i + 1) % items.length),
+      2600
+    );
+    return () => clearInterval(timer);
+  }, [items.length]);
+
   return (
     <div className="border-b border-[#C9A227]/30 bg-[#082F6D] text-white">
 
-      <div className="mx-auto flex max-w-7xl items-center justify-center gap-6 px-6 py-3 lg:justify-between">
+      <div className="mx-auto flex max-w-7xl items-center justify-center gap-6 px-6 py-2.5 sm:py-3 lg:justify-between">
 
         {/* Spacer to help the info strip stay visually centered on
             wide screens, balancing the social icons on the right */}
         <div className="hidden w-24 lg:block" />
 
-        <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
+        {/* Mobile: one item at a time, auto-rotating, fixed height so
+            nothing shifts layout below it */}
+        <div className="relative h-5 w-full max-w-xs overflow-hidden sm:hidden">
+          {items.map((item, index) => {
+            const Icon = item.icon;
+
+            return (
+              <div
+                key={item.text}
+                className={`absolute inset-0 flex items-center justify-center gap-2 text-xs font-medium tracking-wide transition-all duration-500 ${
+                  index === activeIndex
+                    ? "translate-y-0 opacity-100"
+                    : "translate-y-1 opacity-0"
+                }`}
+              >
+                <Icon
+                  size={15}
+                  className="shrink-0 text-[#FFD54F]"
+                />
+                <span className="truncate">{item.text}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Tablet & desktop: full row, unchanged */}
+        <div className="hidden flex-wrap items-center justify-center gap-x-8 gap-y-2 sm:flex">
           {items.map((item) => {
             const Icon = item.icon;
 

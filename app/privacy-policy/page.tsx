@@ -83,8 +83,12 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection heading="8. Children's Privacy">
         <p>
-          Our website is not intended for children below 18 years of age
-          without parental supervision.
+          Our products are suitable for all ages, but our website is
+          intended to be used by adults for placing orders. We do not
+          knowingly collect personal information from children under 18. If
+          you believe a child has provided us with personal information,
+          please contact us at aarvya12@gmail.com and we will promptly
+          delete it.
         </p>
       </PolicySection>
 

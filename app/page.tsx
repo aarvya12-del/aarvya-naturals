@@ -1,4 +1,5 @@
 import Hero from "@/components/Hero";
+import MobileQuickShop from "@/components/MobileQuickShop";
 import Categories from "@/components/Categories";
 import FeaturedProducts from "@/components/FeaturedProducts";
 import WhyChooseUs from "@/components/WhyChooseUs";
@@ -13,7 +14,10 @@ export default function Home() {
         color: "var(--foreground)",
       }}
     >
-      {/* Hero */}
+      {/* Mobile-only: categories + best sellers, replaces the big hero banner */}
+      <MobileQuickShop />
+
+      {/* Hero — desktop only now */}
       <Hero />
 
       {/* Shop by Category */}
