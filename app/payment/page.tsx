@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 
@@ -30,10 +30,18 @@ export default function PaymentPage() {
 
   const [loading, setLoading] = useState(false);
 
+  // Set right before we clear the cart/checkout state on a successful
+  // order, so the location guard below doesn't mistake "we just wiped
+  // the address because the order is done" for "no location was ever
+  // captured" and redirect back to checkout mid-navigation.
+  const orderCompletedRef = useRef(false);
+
   // Defense-in-depth: if someone reaches /payment directly (skipping
   // checkout/review) without a captured location, send them back —
   // location is required for every order.
   useEffect(() => {
+    if (orderCompletedRef.current) return;
+
     if (address.latitude == null || address.longitude == null) {
       router.replace("/checkout");
     }
@@ -234,6 +242,8 @@ try {
     error
   );
 }
+            orderCompletedRef.current = true;
+
             clearCart();
 
             resetCheckout();
