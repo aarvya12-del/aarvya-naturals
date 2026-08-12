@@ -22,7 +22,12 @@ function cartDocId(item: Pick<CartItem, "id" | "type" | "variant">) {
   return `${item.type}-${item.id}-${safeVariant}`;
 }
 
-export async function syncCartToFirestore(uid: string, cart: CartItem[]) {
+export async function syncCartToFirestore(
+  uid: string,
+  cart: CartItem[],
+  userEmail: string | null,
+  userName: string | null
+) {
   const cartRef = collection(db, "users", uid, "cart");
   const existingSnap = await getDocs(cartRef);
   const existingIds = new Set(existingSnap.docs.map((d) => d.id));
@@ -48,6 +53,13 @@ export async function syncCartToFirestore(uid: string, cart: CartItem[]) {
       quantity: item.quantity,
       type: item.type,
       updatedAt: serverTimestamp(),
+      // Denormalized here (rather than looked up server-side via
+      // Firebase Admin Auth) specifically so the reminder-email cron
+      // job never has to import firebase-admin/auth — that import
+      // pulls in a package that crashes Vercel's Node runtime. See
+      // lib/firebaseAdminFirestore.ts for the full explanation.
+      userEmail: userEmail ?? null,
+      userName: userName ?? null,
     };
 
     if (existingIds.has(id)) {

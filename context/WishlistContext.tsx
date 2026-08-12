@@ -100,6 +100,11 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         addedAt: serverTimestamp(),
         remindersSent: 0,
         lastReminderAt: null,
+        // Denormalized here rather than looked up server-side via
+        // Firebase Admin Auth — see lib/firebaseAdminFirestore.ts
+        // for why the reminder-email cron avoids that entirely.
+        userEmail: user.email ?? null,
+        userName: user.displayName ?? null,
       });
     }
   }

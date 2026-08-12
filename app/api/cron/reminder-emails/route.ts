@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 
-import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
+import { adminDbOnly as adminDb } from "@/lib/firebaseAdminFirestore";
 import { sendCartWishlistReminderEmail, ReminderItem } from "@/lib/notifications";
 import { getProductBySlug, getComboBySlug } from "@/lib/firestoreProducts";
 
@@ -102,15 +102,20 @@ export async function GET(req: NextRequest) {
     let usersEmailed = 0;
     let itemsReminded = 0;
 
-    for (const [uid, docs] of byUser) {
-      let authUser;
-      try {
-        authUser = await adminAuth.getUser(uid);
-      } catch {
-        continue; // user deleted from Auth but Firestore data lingers — skip
-      }
+    for (const [, docs] of byUser) {
+      // Email/name are denormalized onto each cart/wishlist doc at
+      // write time (see cartSync.ts / WishlistContext.tsx) rather
+      // than looked up here via Firebase Admin Auth — that import
+      // pulls in a package that crashes Vercel's Node runtime, so
+      // this route avoids it entirely.
+      const email = docs.find((d) => d.data.userEmail)?.data.userEmail as
+        | string
+        | undefined;
+      const name = docs.find((d) => d.data.userName)?.data.userName as
+        | string
+        | undefined;
 
-      if (!authUser.email) continue;
+      if (!email) continue; // pre-dates this feature — no email captured yet
 
       const items: ReminderItem[] = [];
 
@@ -166,13 +171,13 @@ export async function GET(req: NextRequest) {
 
       try {
         await sendCartWishlistReminderEmail({
-          customerName: authUser.displayName || "there",
-          customerEmail: authUser.email,
+          customerName: name || "there",
+          customerEmail: email,
           items,
           reminderNumber,
         });
       } catch (error) {
-        console.error(`Failed to send reminder email to ${authUser.email}:`, error);
+        console.error(`Failed to send reminder email to ${email}:`, error);
         continue; // don't mark as reminded if the email didn't actually send
       }
 

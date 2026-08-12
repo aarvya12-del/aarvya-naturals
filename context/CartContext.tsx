@@ -75,7 +75,7 @@ export function CartProvider({
   useEffect(() => {
     if (!hydrated || loading || !user) return;
 
-    syncCartToFirestore(user.uid, cart).catch((error) => {
+    syncCartToFirestore(user.uid, cart, user.email, user.displayName).catch((error) => {
       console.error("Failed to sync cart to Firestore:", error);
     });
   }, [hydrated, loading, user, cart]);
