@@ -42,10 +42,16 @@ type OrderDetail = {
   createdAt?: { toDate: () => Date };
 };
 
+// "Preparing" / "Out for Delivery" are for locally hand-delivered
+// orders; "Packed" / "Shipped" (with courier + tracking info below)
+// are for courier-shipped orders. Pick whichever path matches how
+// this specific order is actually being fulfilled.
 const ORDER_STATUSES = [
   "Pending",
   "Confirmed",
+  "Preparing",
   "Packed",
+  "Out for Delivery",
   "Shipped",
   "Delivered",
   "Cancelled",
@@ -365,6 +371,13 @@ export default function AdminOrderDetailPage() {
         No precise location saved for this order — using address search.
       </span>
     )}
+
+    <Link
+      href={`/admin/orders/${order.id}/invoice`}
+      className="rounded-full border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+    >
+      🖨 Print Invoice
+    </Link>
 
   </div>
 

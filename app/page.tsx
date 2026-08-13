@@ -1,5 +1,6 @@
 import Hero from "@/components/Hero";
 import MobileQuickShop from "@/components/MobileQuickShop";
+import HomeSearchBar from "@/components/HomeSearchBar";
 import Categories from "@/components/Categories";
 import FeaturedProducts from "@/components/FeaturedProducts";
 import WhyChooseUs from "@/components/WhyChooseUs";
@@ -19,6 +20,9 @@ export default function Home() {
 
       {/* Hero — desktop only now */}
       <Hero />
+
+      {/* Search — shows on both mobile and desktop */}
+      <HomeSearchBar />
 
       {/* Shop by Category */}
       <Categories />

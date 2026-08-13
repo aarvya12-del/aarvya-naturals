@@ -1,14 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-
+import { useEffect, useMemo, useState } from "react";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  orderBy,
+  query,
+  Timestamp,
+  updateDoc,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth } from "@/context/AuthContext";
-import { Send } from "@/components/Icons";
+import { Trash2 } from "@/components/Icons";
 
-const CATEGORIES = [
+type Suggestion = {
+  id: string;
+  userId: string;
+  userName?: string;
+  userEmail?: string;
+  category: string;
+  message: string;
+  createdAt?: Timestamp;
+  status?: "New" | "Reviewed";
+};
+
+const CATEGORY_FILTERS = [
+  "All",
   "Product Suggestion",
   "Website Feedback",
   "Delivery Experience",
@@ -17,145 +35,198 @@ const CATEGORIES = [
   "Other",
 ];
 
-export default function SuggestionsPage() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
+export default function AdminSuggestionsPage() {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [showReviewed, setShowReviewed] = useState(true);
 
-  const [category, setCategory] = useState(CATEGORIES[0]);
-  const [message, setMessage] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.replace("/login");
-    }
-  }, [loading, user, router]);
-
-  if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <h1 className="text-2xl font-semibold text-[#0B3C8C]">
-          Loading...
-        </h1>
-      </main>
-    );
-  }
-
-  if (!user) return null;
-
-  async function handleSubmit() {
-    if (!message.trim()) {
-      alert("Please write your suggestion before submitting.");
-      return;
-    }
-
-    setSubmitting(true);
+  async function loadSuggestions() {
+    setLoading(true);
 
     try {
-      await addDoc(collection(db, "suggestions"), {
-        userId: user!.uid,
-        userName: user!.displayName || "",
-        userEmail: user!.email || "",
-        category,
-        message: message.trim(),
-        createdAt: serverTimestamp(),
-      });
+      const q = query(
+        collection(db, "suggestions"),
+        orderBy("createdAt", "desc")
+      );
 
-      setSubmitted(true);
-      setMessage("");
-      setCategory(CATEGORIES[0]);
+      const snap = await getDocs(q);
+
+      setSuggestions(
+        snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<Suggestion, "id">),
+        }))
+      );
     } catch (err) {
-      console.error(err);
-      alert("Something went wrong. Please try again.");
+      console.error("Failed to load suggestions:", err);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   }
 
+  useEffect(() => {
+    void loadSuggestions();
+  }, []);
+
+  async function markReviewed(id: string, status: "New" | "Reviewed") {
+    // Optimistic update so the click feels instant
+    setSuggestions((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, status } : s))
+    );
+
+    try {
+      await updateDoc(doc(db, "suggestions", id), { status });
+    } catch (err) {
+      console.error("Failed to update suggestion:", err);
+      void loadSuggestions();
+    }
+  }
+
+  async function removeSuggestion(id: string) {
+    if (!confirm("Delete this suggestion? This can't be undone.")) return;
+
+    setSuggestions((prev) => prev.filter((s) => s.id !== id));
+
+    try {
+      await deleteDoc(doc(db, "suggestions", id));
+    } catch (err) {
+      console.error("Failed to delete suggestion:", err);
+      void loadSuggestions();
+    }
+  }
+
+  const filtered = useMemo(() => {
+    return suggestions.filter((s) => {
+      const matchesCategory =
+        categoryFilter === "All" || s.category === categoryFilter;
+      const matchesStatus = showReviewed || s.status !== "Reviewed";
+      return matchesCategory && matchesStatus;
+    });
+  }, [suggestions, categoryFilter, showReviewed]);
+
+  const newCount = suggestions.filter((s) => s.status !== "Reviewed").length;
+
   return (
-    <main className="min-h-screen bg-[#F8F6F1] px-6 py-12">
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-[#0B3C8C]">
+            Suggestions & Feedback
+          </h1>
 
-      <div className="mx-auto max-w-2xl">
-
-        <h1 className="text-4xl font-bold text-[#0B3C8C]">
-          💬 Suggestions & Feedback
-        </h1>
-
-        <p className="mt-3 text-gray-600">
-          Your thoughts help us improve. Let us know what you&apos;d like to
-          see, or how we&apos;re doing.
-        </p>
-
-        <div className="mt-10 rounded-3xl bg-white p-8 shadow-xl">
-
-          {submitted ? (
-            <div className="py-10 text-center">
-
-              <div className="text-6xl">✅</div>
-
-              <h2 className="mt-6 text-2xl font-bold text-gray-800">
-                Thank you for your feedback!
-              </h2>
-
-              <p className="mt-3 text-gray-500">
-                We&apos;ve received your suggestion and really appreciate you
-                taking the time to share it.
-              </p>
-
-              <button
-                onClick={() => setSubmitted(false)}
-                className="mt-8 rounded-xl bg-[#0B3C8C] px-8 py-3 font-semibold text-white hover:bg-[#082F6D]"
-              >
-                Submit Another
-              </button>
-
-            </div>
-          ) : (
-            <>
-              <label className="text-sm font-semibold text-gray-700">
-                What&apos;s this about?
-              </label>
-
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-800"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-
-              <label className="mt-6 block text-sm font-semibold text-gray-700">
-                Your Suggestion
-              </label>
-
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                rows={6}
-                placeholder="Tell us what's on your mind..."
-                className="mt-2 w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-800"
-              />
-
-              <button
-                onClick={handleSubmit}
-                disabled={submitting}
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B3C8C] py-4 font-semibold text-white transition hover:bg-[#082F6D] disabled:opacity-60"
-              >
-                <Send size={18} />
-                {submitting ? "Sending…" : "Submit Feedback"}
-              </button>
-            </>
-          )}
-
+          <p className="mt-2 text-gray-500">
+            {loading
+              ? "Loading..."
+              : `${suggestions.length} total • ${newCount} awaiting review`}
+          </p>
         </div>
-
       </div>
 
-    </main>
+      {/* Filters */}
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm text-gray-700"
+        >
+          {CATEGORY_FILTERS.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        <label className="flex items-center gap-2 text-sm text-gray-600">
+          <input
+            type="checkbox"
+            checked={showReviewed}
+            onChange={(e) => setShowReviewed(e.target.checked)}
+            className="h-4 w-4 rounded border-gray-300"
+          />
+          Show reviewed
+        </label>
+      </div>
+
+      {/* List */}
+      <div className="mt-6 space-y-4">
+        {loading ? (
+          <p className="text-gray-400">Loading...</p>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200 bg-white px-5 py-10 text-center text-gray-400">
+            No suggestions match this filter.
+          </div>
+        ) : (
+          filtered.map((s) => (
+            <div
+              key={s.id}
+              className={`rounded-2xl border bg-white p-6 shadow-sm ${
+                s.status === "Reviewed"
+                  ? "border-gray-200 opacity-70"
+                  : "border-blue-200"
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-[#0B3C8C]">
+                      {s.category}
+                    </span>
+
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                        s.status === "Reviewed"
+                          ? "bg-gray-100 text-gray-600"
+                          : "bg-green-100 text-green-700"
+                      }`}
+                    >
+                      {s.status === "Reviewed" ? "Reviewed" : "New"}
+                    </span>
+                  </div>
+
+                  <p className="mt-3 leading-6 text-gray-800">{s.message}</p>
+
+                  <p className="mt-3 text-xs text-gray-500">
+                    {s.userName || "Unknown"}
+                    {s.userEmail ? ` • ${s.userEmail}` : ""}
+                    {s.createdAt?.toDate
+                      ? ` • ${s.createdAt.toDate().toLocaleDateString("en-IN", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}`
+                      : ""}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    onClick={() =>
+                      markReviewed(
+                        s.id,
+                        s.status === "Reviewed" ? "New" : "Reviewed"
+                      )
+                    }
+                    className="rounded-full border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
+                  >
+                    {s.status === "Reviewed"
+                      ? "Mark as New"
+                      : "Mark Reviewed"}
+                  </button>
+
+                  <button
+                    onClick={() => removeSuggestion(s.id)}
+                    aria-label="Delete suggestion"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-red-200 text-red-600 transition hover:bg-red-50"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
   );
 }

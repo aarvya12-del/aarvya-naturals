@@ -29,7 +29,7 @@ function ProductsContent() {
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [sort, setSort] = useState<SortOption>("popular");
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000]);
   const [priceInitialized, setPriceInitialized] = useState(false);

@@ -14,6 +14,7 @@ export interface Address {
 }
 
 import { useState } from "react";
+import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 
 interface Props {
   initialData?: Address;
@@ -47,6 +48,12 @@ export default function AddressForm({
 
   const update = (key: keyof Address, value: any) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  // We only hand-deliver within our own free-delivery zones — anywhere
+  // else ships by courier/post, where GPS coordinates are useless.
+  // So location access is only ever requested for addresses that are
+  // actually eligible for local delivery.
+  const isLocalDeliveryZone = isFreeDeliveryEligiblePincode(form.pincode);
 
   function handleUseCurrentLocation() {
     if (!("geolocation" in navigator)) {
@@ -88,9 +95,12 @@ export default function AddressForm({
       return;
     }
 
-    if (form.latitude == null || form.longitude == null) {
+    if (
+      isLocalDeliveryZone &&
+      (form.latitude == null || form.longitude == null)
+    ) {
       alert(
-        "Please tap \"Use My Current Location\" so we can save this address's exact location for delivery navigation."
+        "Please tap \"Use My Current Location\" so our delivery team can navigate straight to this address."
       );
       return;
     }
@@ -103,34 +113,6 @@ export default function AddressForm({
       <h2 className="mb-6 text-3xl font-bold text-[#0B3C8C]">
         {initialData.fullName ? "Edit Address" : "Add Address"}
       </h2>
-
-      <button
-        type="button"
-        onClick={handleUseCurrentLocation}
-        disabled={locating}
-        className={`mb-6 flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-          form.latitude != null && form.longitude != null
-            ? "border-green-600 text-green-700 hover:bg-green-50"
-            : "border-[#0B3C8C] text-[#0B3C8C] hover:bg-blue-50"
-        }`}
-      >
-        📍 {locating
-          ? "Detecting your location..."
-          : form.latitude != null && form.longitude != null
-          ? "Location captured ✓ (tap to update)"
-          : "Use My Current Location *"}
-      </button>
-
-      {locationError && (
-        <p className="-mt-4 mb-6 text-sm text-red-600">{locationError}</p>
-      )}
-
-      {(form.latitude == null || form.longitude == null) && !locationError && (
-        <p className="-mt-4 mb-6 text-sm text-gray-500">
-          Required — this lets our delivery team navigate straight to this
-          address, even if you're not there when the order is delivered.
-        </p>
-      )}
 
       <div className="grid gap-5 md:grid-cols-2">
         <input className="rounded-xl border p-4" placeholder="Full Name *"
@@ -162,6 +144,41 @@ export default function AddressForm({
         <input className="rounded-xl border p-4" placeholder="Pincode *"
           value={form.pincode} onChange={(e)=>update("pincode",e.target.value)} />
       </div>
+
+      {/* Location capture — only for pincodes we hand-deliver to */}
+
+      {isLocalDeliveryZone && (
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            disabled={locating}
+            className={`flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+              form.latitude != null && form.longitude != null
+                ? "border-green-600 text-green-700 hover:bg-green-50"
+                : "border-[#0B3C8C] text-[#0B3C8C] hover:bg-blue-50"
+            }`}
+          >
+            📍 {locating
+              ? "Detecting your location..."
+              : form.latitude != null && form.longitude != null
+              ? "Location captured ✓ (tap to update)"
+              : "Use My Current Location *"}
+          </button>
+
+          {locationError && (
+            <p className="mt-2 text-sm text-red-600">{locationError}</p>
+          )}
+
+          {(form.latitude == null || form.longitude == null) && !locationError && (
+            <p className="mt-2 text-sm text-gray-500">
+              This pincode is in our local delivery area — our own team
+              hand-delivers here, so we need your exact location to find
+              you.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="mt-6 flex gap-6">
         {["Home","Office","Other"].map((t)=>(

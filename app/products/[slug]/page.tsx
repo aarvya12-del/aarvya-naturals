@@ -5,6 +5,7 @@ import { getProductBySlug, getAllProductsFromFirestore } from "@/lib/firestorePr
 import ProductPurchase from "@/components/ProductPurchase";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
 import ProductReviews from "@/components/ProductReviews";
+import RecentlyViewed from "@/components/RecentlyViewed";
 
 type Props = {
   params: Promise<{
@@ -366,6 +367,15 @@ export default async function ProductPage({ params }: Props) {
           </div>
 
         </section>
+
+        <RecentlyViewed
+          current={{
+            slug: product.slug,
+            name: product.name,
+            image: product.image,
+            price: product.variants[0].price,
+          }}
+        />
 
       </div>
 

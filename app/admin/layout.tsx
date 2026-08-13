@@ -62,7 +62,7 @@ export default function AdminLayout({
   return (
     <div className="flex min-h-screen bg-[#FDFBF7]">
       {/* Sidebar */}
-      <aside className="w-64 shrink-0 border-r border-gray-200 bg-white px-5 py-8">
+      <aside className="w-64 shrink-0 border-r border-gray-200 bg-white px-5 py-8 print:hidden">
         <div className="mb-10 px-2">
           <p className="text-lg font-bold text-[#0B3C8C]">
             Aarvya Admin
@@ -100,7 +100,7 @@ export default function AdminLayout({
       </aside>
 
       {/* Main content */}
-      <main className="flex-1 px-8 py-8">{children}</main>
+      <main className="flex-1 px-8 py-8 print:w-full print:px-0 print:py-0">{children}</main>
     </div>
   );
 }

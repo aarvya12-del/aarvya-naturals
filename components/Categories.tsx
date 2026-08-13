@@ -6,25 +6,25 @@ const categories = [
     image: "/images/categories/dry-fruits.png",
     title: "Premium Dry Fruits",
     description: "Almonds, Cashews, Pistachios, Walnuts & Raisins",
-    link: "/products",
+    link: "/products?category=" + encodeURIComponent("Dry Fruits"),
   },
   {
     image: "/images/categories/healthy-seeds.png",
     title: "Healthy Seeds",
     description: "Pumpkin, Sunflower, Flax, Chia & More",
-    link: "/products",
+    link: "/products?category=" + encodeURIComponent("Seeds"),
   },
   {
     image: "/images/categories/honey-collection.png",
     title: "Honey Collection",
     description: "Honey Amla, Honey Fig & Nuts in Honey",
-    link: "/products",
+    link: "/products?category=" + encodeURIComponent("Honey Collection"),
   },
   {
   image: "/images/categories/red-wine.png",
   title: "Non Alcoholic Red Wine",
   description: "Premium Imported Non Alcoholic Red Wine",
-  link: "/products",
+  link: "/products?category=" + encodeURIComponent("Healthy Essentials"),
   imageClass: "object-contain object-center scale-90",
 },
   {
@@ -37,7 +37,7 @@ const categories = [
     image: "/images/categories/healthy-snacks.png",
     title: "Healthy Snacks",
     description: "Fruit Chips, Vegetable Chips & More",
-    link: "/products",
+    link: "/products?category=" + encodeURIComponent("Healthy Snacks"),
   },
 ];
 

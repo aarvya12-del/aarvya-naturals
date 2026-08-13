@@ -1,7 +1,9 @@
 export type OrderStatus =
   | "Pending"
   | "Confirmed"
+  | "Preparing"
   | "Packed"
+  | "Out for Delivery"
   | "Shipped"
   | "Delivered"
   | "Cancelled";

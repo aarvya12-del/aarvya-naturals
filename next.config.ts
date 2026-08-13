@@ -4,7 +4,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   images: {
-    formats: ["image/avif", "image/webp"],
+    // AVIF conversion was breaking right-click "Open image in new
+    // tab" and producing downloaded files that many OS photo viewers
+    // can't open. Serving webp (or the original file) instead of
+    // avif fixes both.
+    formats: ["image/webp"],
   },
 
   experimental: {

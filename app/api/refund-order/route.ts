@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
-import { adminAuth } from "@/lib/firebaseAdmin";
+import { verifyFirebaseIdToken } from "@/lib/verifyFirebaseIdToken";
 import { ADMIN_EMAILS } from "@/config/admin";
 
 const razorpay = new Razorpay({
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const decoded = await adminAuth.verifyIdToken(idToken);
+    const decoded = await verifyFirebaseIdToken(idToken);
 
     if (!decoded.email || !ADMIN_EMAILS.includes(decoded.email)) {
       return NextResponse.json(

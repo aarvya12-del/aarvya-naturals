@@ -8,6 +8,7 @@ import { useCheckout } from "@/context/CheckoutContext";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { saveOrder } from "@/lib/saveOrder";
+import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 
 declare global {
   interface Window {
@@ -38,14 +39,16 @@ export default function PaymentPage() {
 
   // Defense-in-depth: if someone reaches /payment directly (skipping
   // checkout/review) without a captured location, send them back —
-  // location is required for every order.
+  // but only for addresses inside our hand-delivery zone. Everywhere
+  // else ships by courier/post, where we never collect GPS at all.
   useEffect(() => {
     if (orderCompletedRef.current) return;
+    if (!isFreeDeliveryEligiblePincode(address.pincode)) return;
 
     if (address.latitude == null || address.longitude == null) {
       router.replace("/checkout");
     }
-  }, [address.latitude, address.longitude, router]);
+  }, [address.latitude, address.longitude, address.pincode, router]);
 
   const subtotal = cart.reduce(
     (total, item) => total + item.price * item.quantity,
@@ -55,7 +58,10 @@ export default function PaymentPage() {
   const grandTotal = subtotal + shippingCharge;
 
   async function handlePayment() {
-    if (address.latitude == null || address.longitude == null) {
+    if (
+      isFreeDeliveryEligiblePincode(address.pincode) &&
+      (address.latitude == null || address.longitude == null)
+    ) {
       alert("Location is required before placing your order.");
       router.replace("/checkout");
       return;

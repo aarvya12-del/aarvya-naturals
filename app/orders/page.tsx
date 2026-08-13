@@ -35,16 +35,27 @@ type OrderDoc = {
   createdAt?: { toDate: () => Date };
 };
 
-const PROGRESS_STEPS = ["Confirmed", "Packed", "Shipped", "Delivered"];
+// Two separate fulfillment paths, since one order is delivered
+// either by courier (tracked via courier/trackingNumber below) or
+// hand-delivered locally — never both. Showing them as one combined
+// list would make a locally-delivered order look like it passed
+// through "Shipped" when it never actually did.
+const COURIER_STEPS = ["Confirmed", "Packed", "Shipped", "Delivered"];
+const LOCAL_STEPS = ["Confirmed", "Preparing", "Out for Delivery", "Delivered"];
+
+function stepsForStatus(status: string) {
+  return LOCAL_STEPS.includes(status) ? LOCAL_STEPS : COURIER_STEPS;
+}
 
 function ProgressBar({ status }: { status: string }) {
-  const currentIndex = PROGRESS_STEPS.indexOf(status);
+  const steps = stepsForStatus(status);
+  const currentIndex = steps.indexOf(status);
 
   return (
     <div className="mt-5 flex items-center">
-      {PROGRESS_STEPS.map((step, i) => {
+      {steps.map((step, i) => {
         const reached = currentIndex >= i;
-        const isLast = i === PROGRESS_STEPS.length - 1;
+        const isLast = i === steps.length - 1;
 
         return (
           <div key={step} className="flex flex-1 items-center last:flex-none">
@@ -181,8 +192,10 @@ export default function OrdersPage() {
               const isRefunded =
                 order.paymentStatus === "Refunded" ||
                 order.paymentStatus === "Partially Refunded";
-              const isPendingStage = !PROGRESS_STEPS.includes(status) && !isCancelled;
-              const showProgress = !isCancelled && PROGRESS_STEPS.includes(status);
+              const isTrackedStatus =
+                COURIER_STEPS.includes(status) || LOCAL_STEPS.includes(status);
+              const isPendingStage = !isTrackedStatus && !isCancelled;
+              const showProgress = !isCancelled && isTrackedStatus;
               const itemCount = order.products.reduce((n, i) => n + i.quantity, 0);
               const trackingOpen = expandedTracking.has(order.id);
 

@@ -12,6 +12,7 @@ import { useCart } from "@/context/CartContext";
 import { db } from "@/lib/firebase";
 import { calculateShipping } from "@/lib/shipping";
 import { requestCurrentLocation } from "@/lib/geolocation";
+import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
@@ -119,11 +120,14 @@ const shippingInfo = calculateShipping(
   // Only once we know whether a saved address (and its coordinates)
   // exists do we consider auto-prompting for a fresh location — this
   // avoids firing the browser's permission prompt before a saved
-  // address's own coordinates have had a chance to load in.
+  // address's own coordinates have had a chance to load in. We also
+  // only ever prompt for pincodes inside our own hand-delivery zone —
+  // everywhere else ships by courier/post, where GPS is irrelevant.
   useEffect(() => {
     if (!addressLoadAttempted) return;
     if (address.latitude != null && address.longitude != null) return;
     if (autoDetecting) return;
+    if (!isFreeDeliveryEligiblePincode(address.pincode)) return;
 
     let cancelled = false;
     setAutoDetecting(true);
@@ -148,10 +152,12 @@ const shippingInfo = calculateShipping(
     return () => {
       cancelled = true;
     };
-    // Only re-run this when we still don't have coordinates — the
-    // effect itself sets them, which naturally stops it from repeating.
+    // Only re-run this when we still don't have coordinates, or the
+    // pincode changes (which can flip whether this zone even
+    // qualifies) — the effect itself sets the coordinates, which
+    // naturally stops it from repeating.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressLoadAttempted, address.latitude, address.longitude]);
+  }, [addressLoadAttempted, address.latitude, address.longitude, address.pincode]);
 
   const locationReady = address.latitude != null && address.longitude != null;
 
