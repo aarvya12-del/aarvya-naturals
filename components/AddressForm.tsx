@@ -50,7 +50,11 @@ export default function AddressForm({
   const [locationError, setLocationError] = useState("");
   const { cart } = useCart();
 
-  const isLocalDeliveryZone = isFreeDeliveryEligiblePincode(address.pincode);
+  // We only hand-deliver locally within our free-delivery pincodes —
+  // everywhere else ships by courier/post, where a delivery person
+  // never needs to navigate to the customer's exact door. So location
+  // access is only ever asked for (or required) inside those zones.
+  const requiresLocation = isFreeDeliveryEligiblePincode(address.pincode);
 
   function handleUseCurrentLocation() {
     setLocating(true);
@@ -181,7 +185,7 @@ setAddress((prev) => ({
         Please enter your delivery details.
       </p>
 
-      {isLocalDeliveryZone && (
+      {requiresLocation && (
         <>
           <button
             type="button"
@@ -212,8 +216,9 @@ setAddress((prev) => ({
 
           {!address.latitude && !address.longitude && !locationError && !locating && (
             <p className="mt-2 text-sm text-gray-500">
-              This pincode is in our local delivery area — please allow
-              location access so our own delivery team can find you.
+              Required — this area is hand-delivered by our own team, so we
+              need your exact location. Please allow location access to
+              place your order.
             </p>
           )}
         </>
@@ -239,14 +244,20 @@ setAddress((prev) => ({
           className="rounded-2xl border border-gray-300 px-5 py-4 outline-none focus:border-blue-900"
         />
 
-        <input
-          type="email"
-          name="email"
-          placeholder="Email Address (Optional)"
-          value={address.email}
-          onChange={handleChange}
-          className="rounded-2xl border border-gray-300 px-5 py-4 outline-none focus:border-blue-900"
-        />
+        <div>
+          <input
+            type="email"
+            name="email"
+            placeholder="Email Address"
+            value={address.email}
+            onChange={handleChange}
+            required
+            className="w-full rounded-2xl border border-gray-300 px-5 py-4 outline-none focus:border-blue-900"
+          />
+          <p className="mt-1.5 px-1 text-xs text-gray-500">
+            Required — we'll send your order confirmation and tracking updates here.
+          </p>
+        </div>
 
         <input
           type="text"

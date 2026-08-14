@@ -9,6 +9,7 @@ import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { saveOrder } from "@/lib/saveOrder";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
+import { isValidEmail } from "@/lib/validation";
 
 declare global {
   interface Window {
@@ -31,6 +32,10 @@ export default function PaymentPage() {
 
   const [loading, setLoading] = useState(false);
 
+  // Only our own hand-delivered local zones need exact coordinates —
+  // see config/freeDeliveryZones.ts.
+  const requiresLocation = isFreeDeliveryEligiblePincode(address.pincode);
+
   // Set right before we clear the cart/checkout state on a successful
   // order, so the location guard below doesn't mistake "we just wiped
   // the address because the order is done" for "no location was ever
@@ -38,17 +43,26 @@ export default function PaymentPage() {
   const orderCompletedRef = useRef(false);
 
   // Defense-in-depth: if someone reaches /payment directly (skipping
-  // checkout/review) without a captured location, send them back —
-  // but only for addresses inside our hand-delivery zone. Everywhere
-  // else ships by courier/post, where we never collect GPS at all.
+  // checkout/review) without a captured location IN A ZONE THAT NEEDS
+  // ONE, send them back — everywhere else, this simply doesn't apply.
   useEffect(() => {
     if (orderCompletedRef.current) return;
-    if (!isFreeDeliveryEligiblePincode(address.pincode)) return;
+    if (!requiresLocation) return;
 
     if (address.latitude == null || address.longitude == null) {
       router.replace("/checkout");
     }
-  }, [address.latitude, address.longitude, address.pincode, router]);
+  }, [requiresLocation, address.latitude, address.longitude, router]);
+
+  // Same defense-in-depth, for a valid email — the confirmation email
+  // can't send without one.
+  useEffect(() => {
+    if (orderCompletedRef.current) return;
+
+    if (!isValidEmail(address.email)) {
+      router.replace("/checkout");
+    }
+  }, [address.email, router]);
 
   const subtotal = cart.reduce(
     (total, item) => total + item.price * item.quantity,
@@ -58,11 +72,14 @@ export default function PaymentPage() {
   const grandTotal = subtotal + shippingCharge;
 
   async function handlePayment() {
-    if (
-      isFreeDeliveryEligiblePincode(address.pincode) &&
-      (address.latitude == null || address.longitude == null)
-    ) {
+    if (requiresLocation && (address.latitude == null || address.longitude == null)) {
       alert("Location is required before placing your order.");
+      router.replace("/checkout");
+      return;
+    }
+
+    if (!isValidEmail(address.email)) {
+      alert("A valid email address is required before placing your order.");
       router.replace("/checkout");
       return;
     }
@@ -220,7 +237,7 @@ export default function PaymentPage() {
               });
   
 try {
-  await fetch("/api/send-order-email", {
+  const emailResponse = await fetch("/api/send-order-email", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -242,6 +259,14 @@ try {
       })),
     }),
   });
+
+  // fetch() only throws on network failure, not on a non-2xx
+  // response — checking the body explicitly is what actually
+  // surfaces a failed send (e.g. Resend rejecting the request).
+  const emailResult = await emailResponse.json();
+  if (!emailResult.success) {
+    console.error("Order confirmation email(s) failed:", emailResult);
+  }
 } catch (error) {
   console.error(
     "Failed to send email:",

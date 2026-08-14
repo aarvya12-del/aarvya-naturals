@@ -13,6 +13,7 @@ import { db } from "@/lib/firebase";
 import { calculateShipping } from "@/lib/shipping";
 import { requestCurrentLocation } from "@/lib/geolocation";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
+import { isValidEmail } from "@/lib/validation";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
@@ -117,17 +118,23 @@ const shippingInfo = calculateShipping(
     setShippingCalculated,
   ]);
 
+  // Location is only ever needed for our own hand-delivered local
+  // zones (see config/freeDeliveryZones.ts) — everywhere else ships
+  // by courier/post, so there's nothing for a delivery person to
+  // navigate to with GPS coordinates.
+  const requiresLocation = isFreeDeliveryEligiblePincode(address.pincode);
+
   // Only once we know whether a saved address (and its coordinates)
-  // exists do we consider auto-prompting for a fresh location — this
+  // exists — and only once we know the pincode is in a zone that
+  // actually needs it — do we auto-prompt for a fresh location. This
   // avoids firing the browser's permission prompt before a saved
-  // address's own coordinates have had a chance to load in. We also
-  // only ever prompt for pincodes inside our own hand-delivery zone —
-  // everywhere else ships by courier/post, where GPS is irrelevant.
+  // address's own coordinates have had a chance to load in, and
+  // avoids ever asking customers outside our delivery zones at all.
   useEffect(() => {
     if (!addressLoadAttempted) return;
+    if (!requiresLocation) return;
     if (address.latitude != null && address.longitude != null) return;
     if (autoDetecting) return;
-    if (!isFreeDeliveryEligiblePincode(address.pincode)) return;
 
     let cancelled = false;
     setAutoDetecting(true);
@@ -152,14 +159,17 @@ const shippingInfo = calculateShipping(
     return () => {
       cancelled = true;
     };
-    // Only re-run this when we still don't have coordinates, or the
-    // pincode changes (which can flip whether this zone even
-    // qualifies) — the effect itself sets the coordinates, which
-    // naturally stops it from repeating.
+    // Only re-run this when we still don't have coordinates — the
+    // effect itself sets them, which naturally stops it from repeating.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressLoadAttempted, address.latitude, address.longitude, address.pincode]);
+  }, [addressLoadAttempted, requiresLocation, address.latitude, address.longitude]);
 
-  const locationReady = address.latitude != null && address.longitude != null;
+  const locationReady =
+    !requiresLocation || (address.latitude != null && address.longitude != null);
+
+  // The order confirmation email — and the admin's own new-order
+  // notification — both depend on this being filled in correctly.
+  const emailReady = isValidEmail(address.email);
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] py-16">
@@ -175,7 +185,7 @@ const shippingInfo = calculateShipping(
             Complete your delivery details to continue with your order.
           </p>
 
-          {!locationReady && (
+          {!locationReady && requiresLocation && (
             <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-blue-200 bg-blue-50 px-6 py-4 text-sm text-blue-900">
               {autoDetecting
                 ? "📍 Detecting your delivery location — please allow location access when prompted…"
@@ -207,6 +217,7 @@ const shippingInfo = calculateShipping(
   shippingCalculated={shippingCalculated}
   shippingInfo={shippingInfo}
   locationReady={locationReady}
+  emailReady={emailReady}
 />
 
           </div>

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import { useCheckout } from "@/context/CheckoutContext";
+import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
+import { isValidEmail } from "@/lib/validation";
 
 export default function ReviewPage() {
   const { cart } = useCart();
@@ -15,12 +17,20 @@ export default function ReviewPage() {
 
   const grandTotal = subtotal + shippingCharge;
 
+  // Only our own hand-delivered local zones need exact coordinates —
+  // see config/freeDeliveryZones.ts.
+  const requiresLocation = isFreeDeliveryEligiblePincode(address.pincode);
+  const locationReady =
+    !requiresLocation || (address.latitude != null && address.longitude != null);
+
+  const emailReady = isValidEmail(address.email);
+
   const canProceed =
     cart.length > 0 &&
     shippingCalculated &&
     !!address.fullName &&
-    address.latitude != null &&
-    address.longitude != null;
+    locationReady &&
+    emailReady;
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] py-16">
@@ -73,14 +83,16 @@ export default function ReviewPage() {
 
                   <p>{address.state}</p>
 
-                  {address.latitude != null && address.longitude != null ? (
-                    <p className="mt-2 text-sm font-semibold text-green-700">
-                      📍 Exact location saved for delivery navigation
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-sm font-semibold text-red-600">
-                      📍 Location not captured yet
-                    </p>
+                  {requiresLocation && (
+                    address.latitude != null && address.longitude != null ? (
+                      <p className="mt-2 text-sm font-semibold text-green-700">
+                        📍 Exact location saved for delivery navigation
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-sm font-semibold text-red-600">
+                        📍 Location not captured yet
+                      </p>
+                    )
                   )}
 
                 </div>
@@ -203,13 +215,23 @@ export default function ReviewPage() {
                   </button>
                 )}
 
-                {!canProceed && !!address.fullName && (address.latitude == null || address.longitude == null) && (
+                {!canProceed && !!address.fullName && requiresLocation && !locationReady && (
                   <p className="mt-3 text-center text-sm text-blue-100">
                     Location access is required —{" "}
                     <Link href="/checkout" className="underline">
                       go back to checkout
                     </Link>{" "}
                     and allow location access.
+                  </p>
+                )}
+
+                {!canProceed && !!address.fullName && locationReady && !emailReady && (
+                  <p className="mt-3 text-center text-sm text-blue-100">
+                    A valid email address is required —{" "}
+                    <Link href="/checkout" className="underline">
+                      go back to checkout
+                    </Link>{" "}
+                    and add one.
                   </p>
                 )}
 
