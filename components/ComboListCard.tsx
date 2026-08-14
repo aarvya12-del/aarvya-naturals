@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Leaf, ShieldCheck, BadgeCheck, ShoppingCart, ChevronRight } from "@/components/Icons";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
@@ -55,23 +56,25 @@ export default function ComboListCard({ combo }: { combo: ComboProduct }) {
 
   return (
     <div
-      role="link"
-      tabIndex={0}
       onClick={goToCombo}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") goToCombo();
-      }}
       className="group flex cursor-pointer flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:flex-row"
     >
       {/* Image */}
       <div className="relative mx-auto h-44 w-44 shrink-0 overflow-hidden rounded-xl bg-gray-50 sm:mx-0">
-        <Image
-          src={combo.image}
-          alt={combo.name}
-          fill
-          sizes="176px"
-          className="object-contain p-3 transition duration-500 group-hover:scale-105"
-        />
+        <Link
+          href={href}
+          onClick={(e) => e.stopPropagation()}
+          className="block h-full w-full"
+          aria-label={combo.name}
+        >
+          <Image
+            src={combo.image}
+            alt={combo.name}
+            fill
+            sizes="176px"
+            className="object-contain p-3 transition duration-500 group-hover:scale-105"
+          />
+        </Link>
 
         <WishlistHeartButton
           slug={combo.slug}
@@ -92,9 +95,11 @@ export default function ComboListCard({ combo }: { combo: ComboProduct }) {
           </span>
         )}
 
-        <h3 className="mt-2 text-xl font-bold text-[#0B3C8C] transition group-hover:underline sm:text-2xl">
-          {combo.name}
-        </h3>
+        <Link href={href} onClick={(e) => e.stopPropagation()} className="block w-fit">
+          <h3 className="mt-2 text-xl font-bold text-[#0B3C8C] transition group-hover:underline sm:text-2xl">
+            {combo.name}
+          </h3>
+        </Link>
 
         <p className="mt-1 text-sm font-semibold text-[#C9A227]">
           {combo.tagline}
@@ -148,10 +153,14 @@ export default function ComboListCard({ combo }: { combo: ComboProduct }) {
           </span>
         )}
 
-        <span className="mt-3 flex items-center justify-center gap-1 rounded-full border border-[#0B3C8C] py-2.5 text-sm font-semibold text-[#0B3C8C] transition group-hover:bg-blue-50">
+        <Link
+          href={href}
+          onClick={(e) => e.stopPropagation()}
+          className="mt-3 flex items-center justify-center gap-1 rounded-full border border-[#0B3C8C] py-2.5 text-sm font-semibold text-[#0B3C8C] transition hover:bg-blue-50"
+        >
           View Combo
           <ChevronRight size={16} />
-        </span>
+        </Link>
 
         <button
           onClick={handleAddToCart}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Leaf, ShieldCheck, BadgeCheck, ShoppingCart, ChevronRight } from "@/components/Icons";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
@@ -57,23 +58,25 @@ export default function ProductListCard({ product }: { product: Product }) {
 
   return (
     <div
-      role="link"
-      tabIndex={0}
       onClick={goToProduct}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") goToProduct();
-      }}
       className="group flex cursor-pointer flex-col gap-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg sm:flex-row"
     >
       {/* Image */}
       <div className="relative mx-auto h-44 w-44 shrink-0 overflow-hidden rounded-xl bg-gray-50 sm:mx-0">
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          sizes="176px"
-          className="object-cover transition duration-500 group-hover:scale-105"
-        />
+        <Link
+          href={href}
+          onClick={(e) => e.stopPropagation()}
+          className="block h-full w-full"
+          aria-label={product.name}
+        >
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            sizes="176px"
+            className="object-cover transition duration-500 group-hover:scale-105"
+          />
+        </Link>
 
         <WishlistHeartButton
           slug={product.slug}
@@ -94,9 +97,11 @@ export default function ProductListCard({ product }: { product: Product }) {
           </span>
         )}
 
-        <h3 className="mt-2 text-xl font-bold text-[#0B3C8C] transition group-hover:underline sm:text-2xl">
-          {product.name}
-        </h3>
+        <Link href={href} onClick={(e) => e.stopPropagation()} className="block w-fit">
+          <h3 className="mt-2 text-xl font-bold text-[#0B3C8C] transition group-hover:underline sm:text-2xl">
+            {product.name}
+          </h3>
+        </Link>
 
         <div className="mt-1">
           <ProductRatingBadge slug={product.slug} />
@@ -153,10 +158,14 @@ export default function ProductListCard({ product }: { product: Product }) {
           </select>
         )}
 
-        <span className="mt-3 flex items-center justify-center gap-1 rounded-full border border-[#0B3C8C] py-2.5 text-sm font-semibold text-[#0B3C8C] transition group-hover:bg-blue-50">
+        <Link
+          href={href}
+          onClick={(e) => e.stopPropagation()}
+          className="mt-3 flex items-center justify-center gap-1 rounded-full border border-[#0B3C8C] py-2.5 text-sm font-semibold text-[#0B3C8C] transition hover:bg-blue-50"
+        >
           View Details
           <ChevronRight size={16} />
-        </span>
+        </Link>
 
         <button
           onClick={handleAddToCart}
