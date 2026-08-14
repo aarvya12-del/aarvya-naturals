@@ -9,7 +9,7 @@ import UserMenu from "@/components/navbar/UserMenu";
 
 export default function Navbar() {
   return (
-    <>
+    <div className="print:hidden">
       <TrustBar />
 
       <header className="sticky top-0 z-50 border-b border-[#C9A227]/30 bg-white shadow-sm relative">
@@ -52,6 +52,6 @@ export default function Navbar() {
         </div>
 
       </header>
-    </>
+    </div>
   );
 }
