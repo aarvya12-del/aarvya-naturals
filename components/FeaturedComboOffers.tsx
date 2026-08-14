@@ -41,13 +41,15 @@ export default async function FeaturedComboOffers() {
               {/* Full Poster */}
               <div className="relative bg-white p-4">
 
-                <Image
-                  src={combo.image}
-                  alt={combo.name}
-                  width={1080}
-                  height={1350}
-                  className="w-full h-auto rounded-2xl"
-                />
+                <Link href={`/combo-offers/${combo.slug}`} className="block">
+                  <Image
+                    src={combo.image}
+                    alt={combo.name}
+                    width={1080}
+                    height={1350}
+                    className="w-full h-auto rounded-2xl"
+                  />
+                </Link>
 
                 <WishlistHeartButton
                   slug={combo.slug}

@@ -4,6 +4,7 @@ import "./globals.css";
 
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { BUSINESS } from "@/config/business";
 
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -21,12 +22,12 @@ export const metadata: Metadata = {
 
   manifest: "/manifest.webmanifest",
 
-  applicationName: "Aarvya Admin",
+  applicationName: "Aarvya Naturals",
 
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Aarvya Admin",
+    title: "Aarvya Naturals",
   },
 
   formatDetection: {
@@ -89,6 +90,31 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body className="bg-white text-gray-900">
+        <script
+          type="application/ld+json"
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "LocalBusiness",
+              name: BUSINESS.name,
+              image: "https://www.aarvyanaturals.in/og-image.png",
+              url: BUSINESS.website,
+              telephone: BUSINESS.phone,
+              email: BUSINESS.email,
+              priceRange: "₹₹",
+              address: {
+                "@type": "PostalAddress",
+                streetAddress: `${BUSINESS.address.line1}, ${BUSINESS.address.area}`,
+                addressLocality: BUSINESS.address.city,
+                addressRegion: BUSINESS.address.state,
+                postalCode: BUSINESS.address.pincode,
+                addressCountry: "IN",
+              },
+            }),
+          }}
+        />
+
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>

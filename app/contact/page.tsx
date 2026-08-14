@@ -1,5 +1,17 @@
+import type { Metadata } from "next";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Mail, Phone, MapPin, MessageCircle } from "@/components/Icons";
+
+export const metadata: Metadata = {
+  title: "Contact Us | Aarvya Naturals — Coimbatore",
+
+  description:
+    "Get in touch with Aarvya Naturals in Saravanampatti, Coimbatore for orders, bulk enquiries or support. Call, WhatsApp or email us directly.",
+
+  alternates: {
+    canonical: "/contact",
+  },
+};
 
 export default function ContactPage() {
   return (

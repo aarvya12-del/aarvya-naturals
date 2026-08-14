@@ -2,19 +2,19 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: "/admin",
-    name: "Aarvya Admin",
-    short_name: "Aarvya Admin",
+    id: "/",
+    name: "Aarvya Naturals",
+    short_name: "Aarvya Naturals",
     description:
-      "Aarvya Naturals Admin Panel for managing products, inventory, customers and orders.",
+      "Premium dry fruits, seeds, honey and healthy snacks — freshly packed and delivered across India.",
 
-    start_url: "/admin",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
 
     background_color: "#ffffff",
-    theme_color: "#0f172a",
+    theme_color: "#0B3C8C",
 
     icons: [
       {

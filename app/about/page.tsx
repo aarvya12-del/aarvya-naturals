@@ -1,6 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumb from "@/components/Breadcrumb";
 import { BadgeCheck, ShieldCheck, Leaf, Truck } from "@/components/Icons";
+
+export const metadata: Metadata = {
+  title: "About Us | Aarvya Naturals — Premium Dry Fruits, Coimbatore",
+
+  description:
+    "Aarvya Naturals is a Coimbatore-based FSSAI certified brand delivering premium, hygienically packed dry fruits, seeds, honey and healthy snacks across India.",
+
+  alternates: {
+    canonical: "/about",
+  },
+};
 
 const PROMISES = [
   "Premium Quality Products",

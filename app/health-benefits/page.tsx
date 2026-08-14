@@ -1,6 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Leaf, Heart, ShieldCheck, Package } from "@/components/Icons";
+
+export const metadata: Metadata = {
+  title: "Health Benefits of Dry Fruits, Seeds & Honey | Aarvya Naturals",
+
+  description:
+    "Learn the health benefits of dry fruits, seeds, honey and healthy snacks, plus tips for adding them to your everyday diet — from Aarvya Naturals.",
+
+  alternates: {
+    canonical: "/health-benefits",
+  },
+};
 
 const CATEGORIES = [
   {

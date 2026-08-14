@@ -16,13 +16,20 @@ export default function ProductCard({
 
       <div className="relative h-96 overflow-hidden rounded-t-3xl bg-gray-50">
 
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          sizes="(max-width:768px)100vw,(max-width:1200px)50vw,33vw"
-          className="object-cover transition-transform duration-700 group-hover:scale-110"
-        />
+        <Link
+          href={`/products/${product.slug}?category=${encodeURIComponent(
+            product.category
+          )}`}
+          className="block h-full w-full"
+        >
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            sizes="(max-width:768px)100vw,(max-width:1200px)50vw,33vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-110"
+          />
+        </Link>
 
         {product.badge && (
           <span className="absolute left-4 top-4 rounded-full bg-[#C9A227] px-4 py-1 text-sm font-bold text-white shadow">

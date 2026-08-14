@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -7,11 +8,45 @@ import WishlistHeartButton from "@/components/WishlistHeartButton";
 import ProductReviews from "@/components/ProductReviews";
 import RecentlyViewed from "@/components/RecentlyViewed";
 
+const SITE_URL = "https://www.aarvyanaturals.in";
+
 type Props = {
   params: Promise<{
     slug: string;
   }>;
 };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getProductBySlug(slug);
+
+  if (!product || product.stock === false) {
+    return { title: "Product Not Found | Aarvya Naturals" };
+  }
+
+  const price = product.variants[0]?.price;
+  const title = `${product.name} | Buy Online | Aarvya Naturals`;
+  const description =
+    product.shortDescription ||
+    `Buy ${product.name} online from Aarvya Naturals — premium quality, hygienically packed, delivered across India.${
+      price ? ` Starting at ₹${price}.` : ""
+    }`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `/products/${product.slug}`,
+    },
+    openGraph: {
+      title,
+      description,
+      url: `${SITE_URL}/products/${product.slug}`,
+      images: [{ url: product.image }],
+      type: "website",
+    },
+  };
+}
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
@@ -35,8 +70,64 @@ export default async function ProductPage({ params }: Props) {
     )
     .slice(0, 3);
 
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.shortDescription || product.description,
+    image: `${SITE_URL}${product.image}`,
+    sku: String(product.id),
+    brand: {
+      "@type": "Brand",
+      name: "Aarvya Naturals",
+    },
+    offers: product.variants.map((variant) => ({
+      "@type": "Offer",
+      url: `${SITE_URL}/products/${product.slug}`,
+      priceCurrency: "INR",
+      price: variant.price,
+      availability: variant.stock
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      itemCondition: "https://schema.org/NewCondition",
+    })),
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Products", item: `${SITE_URL}/products` },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.category,
+        item: `${SITE_URL}/products?category=${encodeURIComponent(product.category)}`,
+      },
+      {
+        "@type": "ListItem",
+        position: 4,
+        name: product.name,
+        item: `${SITE_URL}/products/${product.slug}`,
+      },
+    ],
+  };
+
   return (
     <main className="min-h-screen bg-gray-50 py-14">
+
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
 
       <div className="mx-auto max-w-[1500px] px-6">
 
