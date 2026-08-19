@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import { updateOrderEverywhere, TrackingInfo } from "@/lib/orderStatus";
 import { deductInventoryOnDelivery } from "@/lib/inventory";
@@ -32,6 +32,15 @@ type OrderDetail = {
   paymentStatus?: string;
   orderStatus?: string;
   tracking?: TrackingInfo | null;
+  // "Courier" (default) uses the Shipment Tracking form below.
+  // "Aarvya Delivery" means the order is being hand-delivered
+  // locally, and uses live GPS sharing instead.
+  deliveryMethod?: "Courier" | "Aarvya Delivery";
+  liveLocation?: {
+    lat: number;
+    lng: number;
+    updatedAt?: { toMillis: () => number };
+  } | null;
   // Set to true the first time this order's stock deduction runs,
   // so marking "Delivered" a second time (by accident) never
   // deducts stock twice.
@@ -77,6 +86,12 @@ export default function AdminOrderDetailPage() {
   const [trackingForm, setTrackingForm] = useState<TrackingInfo>(emptyTracking);
   const [savingTracking, setSavingTracking] = useState(false);
 
+  const [deliveryMethod, setDeliveryMethod] = useState<"Courier" | "Aarvya Delivery">("Courier");
+  const [sharingLocation, setSharingLocation] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const watchIdRef = useRef<number | null>(null);
+  const lastSentAtRef = useRef(0);
+
   const [refundAmount, setRefundAmount] = useState("");
   const [refundReason, setRefundReason] = useState("");
   const [refunding, setRefunding] = useState(false);
@@ -95,6 +110,7 @@ export default function AdminOrderDetailPage() {
 
       setOrder(data);
       setTrackingForm(data.tracking ?? emptyTracking);
+      setDeliveryMethod(data.deliveryMethod ?? "Courier");
       setRefundAmount(String(data.grandTotal));
     }
 
@@ -157,6 +173,97 @@ export default function AdminOrderDetailPage() {
       setSavingTracking(false);
     }
   }
+
+  async function changeDeliveryMethod(method: "Courier" | "Aarvya Delivery") {
+    if (!order) return;
+
+    // Switching away from Aarvya Delivery should stop any active
+    // location sharing for this order first.
+    if (method === "Courier" && sharingLocation) {
+      stopSharingLocation();
+    }
+
+    setDeliveryMethod(method);
+
+    try {
+      await updateOrderEverywhere(order.id, order.userId, {
+        deliveryMethod: method,
+      });
+      setOrder({ ...order, deliveryMethod: method });
+    } catch (err) {
+      console.error(err);
+      alert("Failed to update delivery method.");
+    }
+  }
+
+  function startSharingLocation() {
+    if (!order) return;
+
+    if (!("geolocation" in navigator)) {
+      setLocationError("Location isn't supported on this device/browser.");
+      return;
+    }
+
+    setLocationError("");
+    setSharingLocation(true);
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const now = Date.now();
+        // Throttle writes to roughly once every 10 seconds — GPS
+        // updates can fire much more often than that, and there's
+        // no need to hit Firestore that hard for a slow-moving
+        // local delivery.
+        if (now - lastSentAtRef.current < 10000) return;
+        lastSentAtRef.current = now;
+
+        updateDoc(doc(db, "orders", orderId), {
+          liveLocation: {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+            updatedAt: serverTimestamp(),
+          },
+        }).catch((err) => console.error("Failed to update live location:", err));
+      },
+      (error) => {
+        setSharingLocation(false);
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? "Location permission denied — can't share your location."
+            : "Couldn't get your location. Please try again."
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 5000 }
+    );
+  }
+
+  function stopSharingLocation() {
+    if (watchIdRef.current != null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setSharingLocation(false);
+  }
+
+  // Stop sharing if the admin navigates away or the order gets
+  // marked Delivered/Cancelled while sharing is on.
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current != null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      sharingLocation &&
+      (order?.orderStatus === "Delivered" || order?.orderStatus === "Cancelled")
+    ) {
+      stopSharingLocation();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.orderStatus]);
 
   async function submitRefund() {
     if (!order) return;
@@ -459,6 +566,88 @@ export default function AdminOrderDetailPage() {
 
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-gray-800">
+              🚚 Delivery Method
+            </h2>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                onClick={() => changeDeliveryMethod("Courier")}
+                className={`rounded-full py-2.5 text-sm font-semibold transition ${
+                  deliveryMethod === "Courier"
+                    ? "bg-[#0B3C8C] text-white"
+                    : "border border-gray-300 text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                Courier
+              </button>
+
+              <button
+                onClick={() => changeDeliveryMethod("Aarvya Delivery")}
+                className={`rounded-full py-2.5 text-sm font-semibold transition ${
+                  deliveryMethod === "Aarvya Delivery"
+                    ? "bg-[#0B3C8C] text-white"
+                    : "border border-gray-300 text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                Aarvya Delivery
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs text-gray-500">
+              {deliveryMethod === "Courier"
+                ? "This order ships via courier — fill in tracking details below."
+                : "You're hand-delivering this order — share your live location so the customer can track you."}
+            </p>
+          </div>
+
+          {deliveryMethod === "Aarvya Delivery" ? (
+            <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-bold text-gray-800">
+                📍 Live Location Sharing
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Starting this shares your live location with the customer on
+                their Orders page, updating roughly every 10 seconds. Stop it
+                once the delivery is complete.
+              </p>
+
+              {locationError && (
+                <p className="mt-3 text-sm text-red-600">{locationError}</p>
+              )}
+
+              {order.liveLocation?.updatedAt && (
+                <p className="mt-3 text-xs text-gray-500">
+                  Last sent:{" "}
+                  {new Date(
+                    order.liveLocation.updatedAt.toMillis()
+                  ).toLocaleTimeString("en-IN")}
+                </p>
+              )}
+
+              <button
+                onClick={sharingLocation ? stopSharingLocation : startSharingLocation}
+                className={`mt-4 w-full rounded-full py-2.5 text-sm font-semibold text-white transition ${
+                  sharingLocation
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-green-600 hover:bg-green-700"
+                }`}
+              >
+                {sharingLocation
+                  ? "⏹ Stop Sharing Location"
+                  : "▶ Start Sharing Location"}
+              </button>
+
+              {sharingLocation && (
+                <p className="mt-3 flex items-center gap-2 text-xs font-medium text-green-700">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-green-600" />
+                  Live — sharing your location now
+                </p>
+              )}
+            </div>
+          ) : (
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-gray-800">
               🚚 Shipment Tracking
             </h2>
 
@@ -536,6 +725,7 @@ export default function AdminOrderDetailPage() {
               </button>
             </div>
           </div>
+          )}
 
           {order.paymentStatus === "Paid" && order.razorpayPaymentId && (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-6 shadow-sm">

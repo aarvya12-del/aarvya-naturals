@@ -4,13 +4,13 @@ import "./globals.css";
 
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { BUSINESS } from "@/config/business";
 
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { CheckoutProvider } from "@/context/CheckoutContext";
 import { OrderProvider } from "@/context/OrderContext";
 import { WishlistProvider } from "@/context/WishlistContext";
+import { BUSINESS } from "@/config/business";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.aarvyanaturals.in"),
@@ -76,7 +76,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: "#0B3C8C",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -90,6 +90,25 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body className="bg-white text-gray-900">
+        <AuthProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <CheckoutProvider>
+                <OrderProvider>
+                  <Navbar />
+
+                  {children}
+
+                  <Footer />
+                </OrderProvider>
+              </CheckoutProvider>
+            </WishlistProvider>
+          </CartProvider>
+        </AuthProvider>
+
+        {/* Tells Google (and other search engines) this page represents
+           a real local business — helps with rich results and local
+           search, doesn't affect anything customers see directly. */}
         <script
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
@@ -114,22 +133,6 @@ export default function RootLayout({
             }),
           }}
         />
-
-        <AuthProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <CheckoutProvider>
-                <OrderProvider>
-                  <Navbar />
-
-                  {children}
-
-                  <Footer />
-                </OrderProvider>
-              </CheckoutProvider>
-            </WishlistProvider>
-          </CartProvider>
-        </AuthProvider>
 
         <Script
           src="https://checkout.razorpay.com/v1/checkout.js"

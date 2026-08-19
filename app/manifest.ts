@@ -6,14 +6,14 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Aarvya Naturals",
     short_name: "Aarvya Naturals",
     description:
-      "Premium dry fruits, seeds, honey and healthy snacks — freshly packed and delivered across India.",
+      "Premium dry fruits, healthy seeds and healthy products from Aarvya Naturals — shop, track orders and more.",
 
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
 
-    background_color: "#ffffff",
+    background_color: "#FBF8F2",
     theme_color: "#0B3C8C",
 
     icons: [

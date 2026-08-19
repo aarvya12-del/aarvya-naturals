@@ -98,8 +98,12 @@ service cloud.firestore {
     // Written at checkout (lib/saveOrder.ts) after a verified Razorpay
     // payment. A customer can create their own order and read their
     // own orders (app/orders/page.tsx). Only the admin panel changes
-    // status/tracking/refunds or reads every order (app/admin/orders,
-    // app/admin dashboard).
+    // status/tracking/refunds/deliveryMethod/liveLocation or reads
+    // every order (app/admin/orders, app/admin dashboard). Admin's
+    // frequent liveLocation writes during a local "Aarvya Delivery"
+    // (app/admin/orders/[id]/page.tsx) and the customer's live read
+    // of it (app/orders/[id]/track/page.tsx) both use this same doc
+    // — no separate collection or rule needed for that.
 
     match /orders/{orderId} {
       allow create: if isSignedIn() &&

@@ -21,6 +21,7 @@ type OrderDoc = {
   paymentStatus?: string;
   orderStatus?: string;
   tracking?: TrackingInfo | null;
+  deliveryMethod?: string;
   refundAmount?: number;
   refundReason?: string | null;
   refundedAt?: string;
@@ -240,6 +241,16 @@ export default function OrdersPage() {
 
                   {/* Status progress */}
                   {showProgress && <ProgressBar status={status} />}
+
+                  {order.deliveryMethod === "Aarvya Delivery" &&
+                    (status === "Preparing" || status === "Out for Delivery") && (
+                      <Link
+                        href={`/orders/${order.id}/track`}
+                        className="mt-4 inline-flex items-center gap-2 rounded-full bg-green-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700"
+                      >
+                        📍 Track Live Location
+                      </Link>
+                    )}
 
                   {isPendingStage && (
                     <p className="mt-4 rounded-xl bg-yellow-50 px-4 py-2.5 text-sm font-medium text-yellow-700">
