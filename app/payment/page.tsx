@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useCheckout } from "@/context/CheckoutContext";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
-import { saveOrder } from "@/lib/saveOrder";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 import { isValidEmail } from "@/lib/validation";
 
@@ -198,43 +197,60 @@ export default function PaymentPage() {
               );
             }
 
-            const orderId =
-              await saveOrder({
-                userId: user.uid,
+            const completeOrderIdToken =
+              await user.getIdToken();
 
-                customer: {
-                  name: address.fullName,
-                  email: address.email,
-                  mobile: address.mobile,
+            const completeOrderResponse =
+              await fetch("/api/complete-order", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${completeOrderIdToken}`,
                 },
+                body: JSON.stringify({
+                  razorpay_order_id:
+                    razorpayResponse.razorpay_order_id,
+                  razorpay_payment_id:
+                    razorpayResponse.razorpay_payment_id,
+                  razorpay_signature:
+                    razorpayResponse.razorpay_signature,
 
-                address: {
-                  house: address.house,
-                  street: address.street,
-                  area: address.area,
-                  city: address.city,
-                  state: address.state,
-                  pincode:
-                    address.pincode,
-                  latitude: address.latitude,
-                  longitude: address.longitude,
-                },
+                  customer: {
+                    name: address.fullName,
+                    email: address.email,
+                    mobile: address.mobile,
+                  },
 
-                products: cart,
+                  address: {
+                    house: address.house,
+                    street: address.street,
+                    area: address.area,
+                    city: address.city,
+                    state: address.state,
+                    pincode:
+                      address.pincode,
+                    latitude: address.latitude,
+                    longitude: address.longitude,
+                  },
 
-                subtotal,
-
-                shipping:
-                  shippingCharge,
-
-                grandTotal,
-
-                razorpayOrderId:
-                  razorpayResponse.razorpay_order_id,
-
-                razorpayPaymentId:
-                  razorpayResponse.razorpay_payment_id,
+                  products: cart,
+                  subtotal,
+                  shipping: shippingCharge,
+                  grandTotal,
+                }),
               });
+
+            const completeOrderResult =
+              await completeOrderResponse.json();
+
+            if (!completeOrderResult.success) {
+              throw new Error(
+                completeOrderResult.message ||
+                  "Unable to complete order."
+              );
+            }
+
+            const orderId = completeOrderResult.orderId as string;
   
 try {
   const emailResponse = await fetch("/api/send-order-email", {

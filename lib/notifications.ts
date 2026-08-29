@@ -25,6 +25,132 @@ export type OrderEmailData = {
   items: OrderEmailItem[];
 };
 
+// The customer-facing statuses worth an email. Deliberately narrower
+// than every internal orderStatus value — "In Transit" isn't
+// included here since a courier can post several of those in a row
+// and emailing every one would be spammy; it still shows in the
+// in-app tracking timeline, just not by email.
+export type EmailableOrderStatus =
+  | "Shipped"
+  | "Out for Delivery"
+  | "Delivered"
+  | "Cancelled"
+  | "RTO";
+
+export type OrderStatusEmailData = {
+  customerName: string;
+  customerEmail: string;
+  orderId: string;
+  status: EmailableOrderStatus;
+  tracking?: {
+    courier?: string;
+    trackingNumber?: string;
+    trackingUrl?: string;
+  };
+};
+
+const STATUS_EMAIL_COPY: Record<
+  EmailableOrderStatus,
+  { subject: string; heading: string; body: string }
+> = {
+  Shipped: {
+    subject: "🚚 Your Aarvya Naturals Order Has Shipped",
+    heading: "Your order is on its way!",
+    body: "Good news — your order has been handed over to the courier and is on its way to you.",
+  },
+  "Out for Delivery": {
+    subject: "📦 Your Aarvya Naturals Order is Out for Delivery",
+    heading: "Out for delivery today",
+    body: "Your order is out for delivery and should reach you shortly.",
+  },
+  Delivered: {
+    subject: "✅ Your Aarvya Naturals Order Has Been Delivered",
+    heading: "Delivered!",
+    body: "Your order has been delivered. We hope you love it — we'd really appreciate a review once you've had a chance to try it.",
+  },
+  Cancelled: {
+    subject: "Your Aarvya Naturals Order Has Been Cancelled",
+    heading: "Order cancelled",
+    body: "Your order has been cancelled. If a payment was made, any applicable refund will be processed shortly.",
+  },
+  RTO: {
+    subject: "Your Aarvya Naturals Order is Being Returned to Us",
+    heading: "Delivery unsuccessful",
+    body: "The courier wasn't able to deliver your order and it's on its way back to us. We'll be in touch about next steps.",
+  },
+};
+
+export async function sendOrderStatusUpdateEmail(data: OrderStatusEmailData) {
+  const copy = STATUS_EMAIL_COPY[data.status];
+
+  return resend.emails.send({
+    from: `Aarvya Naturals <${EMAILS.orders}>`,
+    to: data.customerEmail,
+    subject: copy.subject,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:30px;">
+
+        <h1 style="color:#166534;margin-bottom:0;">
+          🌿 Aarvya Naturals
+        </h1>
+
+        <p style="font-size:18px;">
+          Hi <strong>${data.customerName}</strong>,
+        </p>
+
+        <h2 style="color:#0B3C8C;">${copy.heading}</h2>
+
+        <p>${copy.body}</p>
+
+        <div style="margin:25px 0;padding:18px;border:1px solid #d1d5db;border-radius:10px;">
+          <strong>Order ID</strong><br/>
+          ${data.orderId}
+        </div>
+
+        ${
+          data.tracking?.trackingNumber
+            ? `
+        <div style="margin:25px 0;padding:18px;border:1px solid #d1d5db;border-radius:10px;">
+          ${
+            data.tracking.courier
+              ? `<strong>Courier</strong><br/>${data.tracking.courier}<br/><br/>`
+              : ""
+          }
+          <strong>Tracking Number</strong><br/>
+          ${data.tracking.trackingNumber}
+        </div>
+        ${
+          data.tracking.trackingUrl
+            ? `<p><a href="${data.tracking.trackingUrl}" style="color:#0B3C8C;">Track your package →</a></p>`
+            : ""
+        }
+        `
+            : ""
+        }
+
+        <p>
+          <a href="https://aarvyanaturals.in/orders" style="color:#0B3C8C;">View your order</a>
+        </p>
+
+        <hr style="margin:25px 0;border:none;border-top:1px solid #e5e7eb;" />
+
+        <p style="font-size:12px;color:#6b7280;text-align:center;">
+          <a href="https://aarvyanaturals.in/shipping-policy" style="color:#0B3C8C;text-decoration:none;">Shipping &amp; Delivery</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/refund-policy" style="color:#0B3C8C;text-decoration:none;">Refund &amp; Return</a>
+          &nbsp;•&nbsp;
+          <a href="https://aarvyanaturals.in/cancellation-policy" style="color:#0B3C8C;text-decoration:none;">Cancellation</a>
+        </p>
+
+        <p style="font-size:12px;color:#9ca3af;text-align:center;margin-top:10px;">
+          © ${new Date().getFullYear()} Aarvya Naturals. All Rights Reserved.
+        </p>
+
+      </div>
+    `,
+  });
+}
+
 export async function sendOrderConfirmationEmail(
   data: OrderEmailData
 ) {
@@ -124,8 +250,6 @@ export async function sendAdminOrderNotification(
     `
     )
     .join("");
-
-  console.log("Customer email received:", JSON.stringify(data.customerEmail));
 
 return resend.emails.send({
     from: `Aarvya Naturals <${EMAILS.orders}>`,

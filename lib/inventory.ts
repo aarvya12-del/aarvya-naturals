@@ -1,32 +1,17 @@
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { CartItem } from "@/context/CartContext";
-import type { Product } from "@/types/product";
-import { comboProducts } from "@/data/comboProducts";
+import {
+  isUnitTracked,
+  parseWeightToGrams,
+  buildRawEntriesBySlug,
+  totalUnitsFromEntries,
+  totalGramsFromEntries,
+} from "@/lib/inventoryShared";
 
-/**
- * A product is "unit tracked" (pieces, not weight) when it only
- * has ONE pack option — a bottle of wine, a jar of honey, a fixed
- * breakfast mix. Anything with more than one weight option
- * (100g/250g/500g/1kg) is "weight tracked" instead. This is
- * inferred automatically from the product's own variants — no
- * extra admin decision needed.
- */
-export function isUnitTracked(product: Pick<Product, "variants">): boolean {
-  return product.variants.length === 1;
-}
-
-/** Converts a variant weight label ("250g", "1kg") into grams. */
-export function parseWeightToGrams(weight: string): number {
-  const trimmed = weight.trim().toLowerCase();
-
-  if (trimmed.endsWith("kg")) return parseFloat(trimmed) * 1000;
-  if (trimmed.endsWith("g")) return parseFloat(trimmed);
-  if (trimmed.endsWith("ml")) return parseFloat(trimmed);
-  if (trimmed.endsWith("l")) return parseFloat(trimmed) * 1000;
-
-  return 0;
-}
+// Re-exported for backward compatibility — everything else in the
+// app that imports these two from "@/lib/inventory" keeps working.
+export { isUnitTracked, parseWeightToGrams };
 
 /** Admin-only formatting — never surface this to customers. */
 export function formatGrams(grams: number): string {
@@ -96,31 +81,19 @@ export async function decrementStockForOrder(cart: CartItem[]) {
  * Only touches products that already have a stock number set by an
  * admin. Never throws — a stock-tracking hiccup should never block
  * the order status update itself.
+ *
+ * ⚠️ No longer called from the admin order page. Stock is now
+ * reserved at order-creation time (not deducted at delivery) via
+ * the Available/Reserved/Shipped/Completed model in
+ * lib/inventoryAdmin.ts, run server-side (admin SDK) from
+ * /api/admin/update-order-status. lib/inventoryAdmin.ts has its own
+ * admin-SDK equivalent of this exact function, used only as a
+ * fallback for orders placed before that model existed (see
+ * legacyDeductOnDelivery there). Kept here, unused, only so nothing
+ * breaks if something still imports this.
  */
 export async function deductInventoryOnDelivery(cart: CartItem[]) {
-  type RawEntry = { weightLabel: string; packsBought: number };
-  const rawBySlug = new Map<string, RawEntry[]>();
-
-  function addEntry(slug: string, weightLabel: string, packsBought: number) {
-    const list = rawBySlug.get(slug) ?? [];
-    list.push({ weightLabel, packsBought });
-    rawBySlug.set(slug, list);
-  }
-
-  for (const item of cart) {
-    if (item.type === "product") {
-      addEntry(item.slug, item.variant, item.quantity);
-      continue;
-    }
-
-    // Combo — expand into its component products (paid + free items).
-    const combo = comboProducts.find((c) => c.slug === item.slug);
-    if (!combo) continue;
-
-    for (const part of [...combo.products, ...combo.freeProducts]) {
-      addEntry(part.slug, part.quantity, item.quantity);
-    }
-  }
+  const rawBySlug = buildRawEntriesBySlug(cart);
 
   await Promise.all(
     Array.from(rawBySlug.entries()).map(async ([slug, entries]) => {
@@ -135,28 +108,14 @@ export async function deductInventoryOnDelivery(cart: CartItem[]) {
         if (unitTracked) {
           if (typeof data.stockUnits !== "number") return;
 
-          const totalUnits = entries.reduce((sum, e) => {
-            // Combo component quantities are usually weight strings
-            // ("100g"), but if this particular component is itself a
-            // unit-tracked product, its "quantity" should just be a
-            // plain count instead — fall back to 1 per pack if it
-            // doesn't parse as a clean integer.
-            const parsed = parseInt(e.weightLabel, 10);
-            const isPlainNumber =
-              Number.isFinite(parsed) && String(parsed) === e.weightLabel.trim();
-            const perPack = isPlainNumber ? parsed : 1;
-            return sum + perPack * e.packsBought;
-          }, 0);
+          const totalUnits = totalUnitsFromEntries(entries);
 
           const newUnits = Math.max(0, data.stockUnits - totalUnits);
           await updateDoc(ref, { stockUnits: newUnits, stock: newUnits > 0 });
         } else {
           if (typeof data.stockGrams !== "number") return;
 
-          const totalGrams = entries.reduce(
-            (sum, e) => sum + parseWeightToGrams(e.weightLabel) * e.packsBought,
-            0
-          );
+          const totalGrams = totalGramsFromEntries(entries);
           if (totalGrams <= 0) return;
 
           const newGrams = Math.max(0, data.stockGrams - totalGrams);

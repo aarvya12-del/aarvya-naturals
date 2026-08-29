@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import type { CartItem } from "@/context/CartContext";
 import type { TrackingInfo } from "@/lib/orderStatus";
+import type { ShipmentEvent } from "@/lib/courierTracking/types";
 
 type OrderDoc = {
   id: string;
@@ -21,6 +22,7 @@ type OrderDoc = {
   paymentStatus?: string;
   orderStatus?: string;
   tracking?: TrackingInfo | null;
+  trackingEvents?: ShipmentEvent[];
   deliveryMethod?: string;
   refundAmount?: number;
   refundReason?: string | null;
@@ -41,8 +43,25 @@ type OrderDoc = {
 // hand-delivered locally — never both. Showing them as one combined
 // list would make a locally-delivered order look like it passed
 // through "Shipped" when it never actually did.
-const COURIER_STEPS = ["Confirmed", "Packed", "Shipped", "Delivered"];
+//
+// "Courier Out for Delivery" is a deliberately different STATUS
+// VALUE from the self-delivery path's "Out for Delivery" (so the
+// two lists never collide when picking which one applies below) —
+// STEP_LABELS maps it back to the same friendly "Out for Delivery"
+// text the customer actually sees.
+const COURIER_STEPS = [
+  "Confirmed",
+  "Packed",
+  "Shipped",
+  "In Transit",
+  "Courier Out for Delivery",
+  "Delivered",
+];
 const LOCAL_STEPS = ["Confirmed", "Preparing", "Out for Delivery", "Delivered"];
+
+const STEP_LABELS: Record<string, string> = {
+  "Courier Out for Delivery": "Out for Delivery",
+};
 
 function stepsForStatus(status: string) {
   return LOCAL_STEPS.includes(status) ? LOCAL_STEPS : COURIER_STEPS;
@@ -75,7 +94,7 @@ function ProgressBar({ status }: { status: string }) {
                   reached ? "text-[#0B3C8C]" : "text-gray-400"
                 }`}
               >
-                {step}
+                {STEP_LABELS[step] ?? step}
               </span>
             </div>
 
@@ -420,6 +439,31 @@ export default function OrdersPage() {
                                 >
                                   Track Package →
                                 </a>
+                              )}
+
+                              {order.trackingEvents && order.trackingEvents.length > 0 && (
+                                <div className="mt-4 border-t border-blue-100 pt-4">
+                                  <p className="text-xs font-semibold text-gray-600">
+                                    Latest updates
+                                  </p>
+                                  <ul className="mt-2 space-y-2">
+                                    {[...order.trackingEvents]
+                                      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+                                      .slice(0, 5)
+                                      .map((event) => (
+                                        <li key={event.id} className="text-xs text-gray-600">
+                                          <span className="font-medium text-gray-800">
+                                            {event.rawStatus}
+                                          </span>
+                                          {event.location ? ` — ${event.location}` : ""}
+                                          <br />
+                                          <span className="text-gray-400">
+                                            {new Date(event.timestamp).toLocaleString("en-IN")}
+                                          </span>
+                                        </li>
+                                      ))}
+                                  </ul>
+                                </div>
                               )}
                             </>
                           ) : (

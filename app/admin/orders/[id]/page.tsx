@@ -6,7 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import { updateOrderEverywhere, TrackingInfo } from "@/lib/orderStatus";
-import { deductInventoryOnDelivery } from "@/lib/inventory";
+import { AARVYA_COURIERS } from "@/lib/courierTracking/courierCodes";
+import type { ShipmentEvent } from "@/lib/courierTracking/types";
 import type { CartItem } from "@/context/CartContext";
 
 type OrderDetail = {
@@ -41,10 +42,25 @@ type OrderDetail = {
     lng: number;
     updatedAt?: { toMillis: () => number };
   } | null;
-  // Set to true the first time this order's stock deduction runs,
-  // so marking "Delivered" a second time (by accident) never
-  // deducts stock twice.
+  // Legacy flag from before the Available/Reserved/Shipped/Completed
+  // model — true if THIS order's stock was already deducted the old
+  // way (deducted straight from Available at Delivered).
   inventoryUpdated?: boolean;
+  // Per-order snapshot of what was actually reserved at order-creation
+  // time (see lib/inventoryAdmin.ts). Absent on pre-migration orders.
+  inventoryReservation?: Record<string, { unitsReserved?: number; gramsReserved?: number }>;
+  inventoryShortfalls?: unknown[];
+  // Each becomes true the first time its transition runs, so
+  // re-saving tracking or re-clicking a status never double-moves
+  // stock between pools.
+  inventoryShipped?: boolean;
+  inventoryCompleted?: boolean;
+  inventoryReleased?: boolean;
+  // Populated automatically by the courier webhook once a shipping
+  // provider is connected (see app/api/webhooks/shipping) — empty
+  // until then, since tracking stays fully manual otherwise.
+  trackingEvents?: ShipmentEvent[];
+  normalizedStatus?: string;
   refundAmount?: number;
   refundReason?: string | null;
   refundedAt?: string;
@@ -62,7 +78,10 @@ const ORDER_STATUSES = [
   "Packed",
   "Out for Delivery",
   "Shipped",
+  "In Transit",
+  "Courier Out for Delivery",
   "Delivered",
+  "RTO",
   "Cancelled",
 ];
 
@@ -125,28 +144,38 @@ export default function AdminOrderDetailPage() {
     setStatusUpdating(true);
 
     try {
-      const changes: Record<string, unknown> = { orderStatus: newStatus };
-      let justDeducted = false;
+      // Shipped/Delivered/Cancelled all move stock between the
+      // Available/Reserved/Shipped/Completed pools — that has to
+      // happen server-side (trusted Admin SDK), atomically, and
+      // exactly once, so this goes through the API route instead of
+      // writing orderStatus directly from the browser.
+      const currentUser = auth.currentUser;
+      if (!currentUser) throw new Error("Not logged in");
+      const idToken = await currentUser.getIdToken();
 
-      // Deduct real stock only when the order newly reaches
-      // "Delivered" — never on Pending/Packed/Shipped, and never
-      // twice for the same order even if this gets clicked again.
-      if (newStatus === "Delivered" && !order.inventoryUpdated) {
-        await deductInventoryOnDelivery(order.products);
-        changes.inventoryUpdated = true;
-        justDeducted = true;
+      const res = await fetch("/api/admin/update-order-status", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ orderId: order.id, newStatus }),
+      });
+
+      const result = await res.json();
+
+      if (!result.success) {
+        throw new Error(result.message || "Failed to update order status");
       }
 
-      await updateOrderEverywhere(order.id, order.userId, changes);
-
-      setOrder({
-        ...order,
-        orderStatus: newStatus,
-        inventoryUpdated: order.inventoryUpdated || justDeducted,
-      });
+      setOrder({ ...order, ...(result.changes as Partial<OrderDetail>) });
     } catch (err) {
       console.error(err);
-      alert("Failed to update order status.");
+      alert(
+        err instanceof Error
+          ? `Failed to update order status: ${err.message}`
+          : "Failed to update order status."
+      );
     } finally {
       setStatusUpdating(false);
     }
@@ -157,18 +186,38 @@ export default function AdminOrderDetailPage() {
     setSavingTracking(true);
 
     try {
-      const newStatus =
-        order.orderStatus === "Delivered" ? "Delivered" : "Shipped";
+      const currentUser = auth.currentUser;
+      if (!currentUser) throw new Error("Not logged in");
+      const idToken = await currentUser.getIdToken();
 
-      await updateOrderEverywhere(order.id, order.userId, {
-        tracking: trackingForm,
-        orderStatus: newStatus,
+      const res = await fetch("/api/admin/save-tracking", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ orderId: order.id, tracking: trackingForm }),
       });
 
-      setOrder({ ...order, tracking: trackingForm, orderStatus: newStatus });
+      const result = await res.json();
+
+      if (!result.success) {
+        throw new Error(result.message || "Failed to save tracking info");
+      }
+
+      setOrder({
+        ...order,
+        tracking: trackingForm,
+        orderStatus: result.orderStatus,
+        inventoryShipped: result.orderStatus === "Shipped" ? true : order.inventoryShipped,
+      });
     } catch (err) {
       console.error(err);
-      alert("Failed to save tracking info.");
+      alert(
+        err instanceof Error
+          ? `Failed to save tracking info: ${err.message}`
+          : "Failed to save tracking info."
+      );
     } finally {
       setSavingTracking(false);
     }
@@ -557,9 +606,28 @@ export default function AdminOrderDetailPage() {
               ))}
             </select>
 
-            {order.inventoryUpdated && (
+            {order.inventoryShipped && !order.inventoryCompleted && (
+              <p className="mt-3 text-xs font-medium text-blue-600">
+                📦 Stock committed to shipment
+              </p>
+            )}
+
+            {(order.inventoryCompleted || order.inventoryUpdated) && (
               <p className="mt-3 text-xs font-medium text-green-600">
-                ✅ Stock deducted for this order
+                ✅ Stock finalized for this order
+              </p>
+            )}
+
+            {order.inventoryReleased && (
+              <p className="mt-3 text-xs font-medium text-gray-500">
+                ↩️ Reserved stock released back to Available
+              </p>
+            )}
+
+            {order.inventoryShortfalls && order.inventoryShortfalls.length > 0 && (
+              <p className="mt-3 text-xs font-medium text-red-600">
+                ⚠️ This order was placed with insufficient stock on hand for
+                some items — check inventory before shipping.
               </p>
             )}
           </div>
@@ -656,14 +724,20 @@ export default function AdminOrderDetailPage() {
                 <label className="text-xs font-medium text-gray-600">
                   Courier
                 </label>
-                <input
+                <select
                   value={trackingForm.courier}
                   onChange={(e) =>
                     setTrackingForm({ ...trackingForm, courier: e.target.value })
                   }
-                  placeholder="e.g. DTDC, Delhivery"
                   className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                />
+                >
+                  <option value="">Select courier</option>
+                  {AARVYA_COURIERS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -723,6 +797,36 @@ export default function AdminOrderDetailPage() {
               >
                 {savingTracking ? "Saving…" : "Save Tracking"}
               </button>
+
+              {(!order.trackingEvents || order.trackingEvents.length === 0) && (
+                <p className="mt-2 text-xs text-gray-400">
+                  {trackingForm.trackingNumber
+                    ? "No automatic updates yet — a shipping provider isn't connected, so status changes need to be entered manually above."
+                    : "Once a shipping provider is connected, status updates will appear here automatically after tracking is saved."}
+                </p>
+              )}
+
+              {order.trackingEvents && order.trackingEvents.length > 0 && (
+                <div className="mt-4 border-t border-gray-100 pt-4">
+                  <p className="text-xs font-semibold text-gray-600">
+                    Automatic tracking history
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {[...order.trackingEvents]
+                      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+                      .map((event) => (
+                        <li key={event.id} className="text-xs text-gray-600">
+                          <span className="font-medium text-gray-800">{event.rawStatus}</span>
+                          {event.location ? ` — ${event.location}` : ""}
+                          <br />
+                          <span className="text-gray-400">
+                            {new Date(event.timestamp).toLocaleString("en-IN")}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
           )}

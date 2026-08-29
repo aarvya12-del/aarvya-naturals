@@ -29,13 +29,22 @@ export interface Product {
 
   // WEIGHT-BASED tracking — used when a product has more than one
   // pack size (100g/250g/500g/1kg). Tracked in grams so one number
-  // covers all pack sizes at once.
+  // covers all pack sizes at once. stockGrams is AVAILABLE stock —
+  // see lib/inventoryAdmin.ts for the full Available/Reserved/
+  // Shipped/Completed model these four extra fields are part of.
   stockGrams?: number;
   lowStockAlertGrams?: number;
+  reservedGrams?: number;
+  shippedGrams?: number;
+  completedGrams?: number;
 
   // UNIT-BASED tracking — used when a product only has ONE pack
   // option (a bottle of wine, a jar of honey, a fixed-size mix).
-  // Tracked as a plain count of items, not weight.
+  // Tracked as a plain count of items, not weight. stockUnits is
+  // AVAILABLE stock — same model as above, unit-tracked version.
   stockUnits?: number;
   lowStockAlertUnits?: number;
+  reservedUnits?: number;
+  shippedUnits?: number;
+  completedUnits?: number;
 }

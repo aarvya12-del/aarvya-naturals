@@ -79,15 +79,15 @@ service cloud.firestore {
         allow read, write: if isOwner(uid);
       }
 
-      // Mirrored copy of each order under the owning user
-      // (lib/saveOrder.ts writes here AND to the top-level `orders`
-      // collection with the same document id). The customer can
-      // create it at checkout and read it back, but only the admin
-      // panel updates status/tracking/refunds (lib/orderStatus.ts,
-      // app/admin/orders/[id]/page.tsx).
+      // Mirrored copy of each order under the owning user, written
+      // by app/api/complete-order (Admin SDK, bypasses these rules
+      // entirely) after independently re-verifying the Razorpay
+      // payment server-to-server — never by the browser directly,
+      // so there is deliberately no client "create" rule here. The
+      // customer can still read their own orders; only the admin
+      // panel (via its own trusted API routes, also Admin SDK)
+      // changes status/tracking/refunds.
       match /orders/{orderId} {
-        allow create: if isOwner(uid) &&
-          request.resource.data.userId == uid;
         allow read: if isOwner(uid) || isAdmin();
         allow update: if isAdmin();
         allow delete: if isAdmin();
@@ -95,22 +95,21 @@ service cloud.firestore {
     }
 
     // ---------- Orders (top-level) ----------
-    // Written at checkout (lib/saveOrder.ts) after a verified Razorpay
-    // payment. A customer can create their own order and read their
-    // own orders (app/orders/page.tsx). Only the admin panel changes
-    // status/tracking/refunds/deliveryMethod/liveLocation or reads
-    // every order (app/admin/orders, app/admin dashboard). Admin's
-    // frequent liveLocation writes during a local "Aarvya Delivery"
-    // (app/admin/orders/[id]/page.tsx) and the customer's live read
-    // of it (app/orders/[id]/track/page.tsx) both use this same doc
-    // — no separate collection or rule needed for that.
+    // Written server-side by app/api/complete-order (Admin SDK) only
+    // — after independently re-verifying the Razorpay payment
+    // server-to-server — so there is deliberately no client "create"
+    // rule here; a signed-in browser can no longer write a fake
+    // "Paid" order directly. A customer can still read their own
+    // orders (app/orders/page.tsx). Only the admin panel changes
+    // status/tracking/refunds/deliveryMethod/liveLocation (via its
+    // own trusted API routes for orderStatus/tracking specifically)
+    // or reads every order (app/admin/orders, app/admin dashboard).
+    // Admin's frequent liveLocation writes during a local "Aarvya
+    // Delivery" (app/admin/orders/[id]/page.tsx) and the customer's
+    // live read of it (app/orders/[id]/track/page.tsx) both use this
+    // same doc — no separate collection or rule needed for that.
 
     match /orders/{orderId} {
-      allow create: if isSignedIn() &&
-        request.resource.data.userId == request.auth.uid &&
-        request.resource.data.grandTotal is number &&
-        request.resource.data.grandTotal > 0;
-
       allow read: if isSignedIn() &&
         (resource.data.userId == request.auth.uid || isAdmin());
 

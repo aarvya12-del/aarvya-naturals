@@ -1,3 +1,13 @@
+// ⚠️ No longer called anywhere in the app. Kept only so nothing
+// breaks if something still imports it — DO NOT reintroduce a call
+// to this. Order creation now happens exclusively server-side in
+// app/api/complete-order/route.ts, which independently re-verifies
+// the payment with Razorpay before writing anything. Firestore
+// rules no longer allow the browser to create an `orders` or
+// `users/{uid}/orders` document at all (see firestore.rules), so
+// calling this from the client will fail with a permissions error
+// even if something does still import it.
+
 import {
   addDoc,
   collection,
