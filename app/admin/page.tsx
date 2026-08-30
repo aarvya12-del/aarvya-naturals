@@ -11,6 +11,7 @@ type OrderDoc = {
   grandTotal: number;
   createdAt?: { toDate: () => Date };
   paymentStatus?: string;
+  orderStatus?: string;
 };
 
 export default function AdminDashboardPage() {
@@ -60,6 +61,47 @@ export default function AdminDashboardPage() {
     );
   });
 
+  // Order status breakdown — every status other than Delivered/
+  // Cancelled/RTO is grouped as "In Progress" (Pending, Confirmed,
+  // Preparing, Packed, Shipped, In Transit, Out for Delivery/Courier
+  // Out for Delivery) so the dashboard stays a quick-glance summary
+  // rather than listing every individual pipeline stage.
+  const deliveredOrders = orders.filter((o) => o.orderStatus === "Delivered");
+  const cancelledOrders = orders.filter((o) => o.orderStatus === "Cancelled");
+  const rtoOrders = orders.filter((o) => o.orderStatus === "RTO");
+  const inProgressOrders = orders.filter(
+    (o) =>
+      o.orderStatus &&
+      !["Delivered", "Cancelled", "RTO"].includes(o.orderStatus)
+  );
+
+  const statusCards = [
+    {
+      label: "Delivered",
+      value: deliveredOrders.length,
+      color: "border-green-200 bg-green-50 text-green-700",
+      valueColor: "text-green-700",
+    },
+    {
+      label: "In Progress",
+      value: inProgressOrders.length,
+      color: "border-blue-200 bg-blue-50 text-blue-700",
+      valueColor: "text-blue-700",
+    },
+    {
+      label: "Cancelled",
+      value: cancelledOrders.length,
+      color: "border-gray-200 bg-gray-50 text-gray-600",
+      valueColor: "text-gray-700",
+    },
+    {
+      label: "RTO",
+      value: rtoOrders.length,
+      color: "border-orange-200 bg-orange-50 text-orange-700",
+      valueColor: "text-orange-700",
+    },
+  ];
+
   const cards = [
     { label: "Total Orders", value: totalOrders },
     { label: "Orders Today", value: ordersToday },
@@ -95,6 +137,32 @@ export default function AdminDashboardPage() {
                 {lowStockProducts.length}
               </p>
             </div>
+          </div>
+
+          {/* Order status breakdown */}
+          <div className="mt-10 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-[#0B3C8C]">
+              Order Status
+            </h2>
+            <Link
+              href="/admin/orders"
+              className="text-sm font-medium text-[#0B3C8C] hover:underline"
+            >
+              View All Orders →
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-5 lg:grid-cols-4">
+            {statusCards.map((c) => (
+              <div
+                key={c.label}
+                className={`rounded-2xl border p-6 shadow-sm ${c.color}`}
+              >
+                <p className="text-sm">{c.label}</p>
+                <p className={`mt-2 text-3xl font-bold ${c.valueColor}`}>
+                  {c.value}
+                </p>
+              </div>
+            ))}
           </div>
 
           {lowStockProducts.length > 0 && (
