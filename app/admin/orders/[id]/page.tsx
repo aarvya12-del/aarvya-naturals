@@ -352,6 +352,7 @@ export default function AdminOrderDetailPage() {
           Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({
+          orderId: order.id,
           paymentId: order.razorpayPaymentId,
           amount,
           reason: refundReason,
@@ -364,25 +365,12 @@ export default function AdminOrderDetailPage() {
         throw new Error(result.message || "Refund failed");
       }
 
-      const isFullRefund = amount === order.grandTotal;
-      const newPaymentStatus = isFullRefund ? "Refunded" : "Partially Refunded";
-
-      await updateOrderEverywhere(order.id, order.userId, {
-        paymentStatus: newPaymentStatus,
-        orderStatus: "Cancelled",
-        refundAmount: amount,
-        refundReason: refundReason || null,
-        refundedAt: new Date().toISOString(),
-      });
-
-      setOrder({
-        ...order,
-        paymentStatus: newPaymentStatus,
-        orderStatus: "Cancelled",
-        refundAmount: amount,
-        refundReason: refundReason || null,
-        refundedAt: new Date().toISOString(),
-      });
+      // The refund route now does the order update itself (status,
+      // payment status, refund fields, inventory release, and the
+      // cancellation email) in the same trusted request right after
+      // the money actually moves — so just reflect what it returns
+      // instead of writing our own separate update here.
+      setOrder({ ...order, ...(result.changes as Partial<OrderDetail>) });
 
       alert("Refund processed successfully.");
     } catch (err) {

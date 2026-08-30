@@ -1,6 +1,13 @@
-import Link from "next/link";
+"use client";
 
-export default function OrderSuccessPage() {
+import { Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+
+function OrderSuccessContent() {
+  const searchParams = useSearchParams();
+  const orderId = searchParams.get("orderId");
+
   return (
     <main className="min-h-screen bg-[#FDFBF7] flex items-center justify-center px-6 py-16">
 
@@ -31,7 +38,7 @@ export default function OrderSuccessPage() {
             </span>
 
             <span className="font-bold">
-              Will be generated after payment
+              {orderId ?? "Not available"}
             </span>
           </div>
 
@@ -68,5 +75,13 @@ export default function OrderSuccessPage() {
       </div>
 
     </main>
+  );
+}
+
+export default function OrderSuccessPage() {
+  return (
+    <Suspense fallback={null}>
+      <OrderSuccessContent />
+    </Suspense>
   );
 }

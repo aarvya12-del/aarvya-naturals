@@ -258,7 +258,12 @@ export default function AdminProductsPage() {
                 <th className="px-5 py-3">Category</th>
                 <th className="px-5 py-3">Starting Price</th>
                 <th className="px-5 py-3">Stock</th>
-                <th className="px-5 py-3">Inventory</th>
+                <th className="px-5 py-3">
+                  Inventory
+                  <span className="block text-[10px] font-normal text-gray-400">
+                    Available (Reserved shown when &gt;0)
+                  </span>
+                </th>
                 <th className="px-5 py-3">Actions</th>
               </tr>
             </thead>
@@ -308,6 +313,18 @@ export default function AdminProductsPage() {
                             </span>
                           )}
                         </div>
+
+                        {/* Reserved: paid orders not yet shipped — held
+                            back from Available above so it can't be
+                            oversold. Only shown when non-zero to keep
+                            the common case (nothing reserved) uncluttered. */}
+                        {Boolean(p.reservedUnits) && (
+                          <div className="mt-1 flex items-center gap-1">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                              Reserved: {formatUnits(p.reservedUnits!)}
+                            </span>
+                          </div>
+                        )}
 
                         <div className="mt-1 flex gap-1">
                           {[
@@ -367,6 +384,18 @@ export default function AdminProductsPage() {
                             </span>
                           )}
                         </div>
+
+                        {/* Reserved: paid orders not yet shipped — held
+                            back from Available above so it can't be
+                            oversold. Only shown when non-zero to keep
+                            the common case (nothing reserved) uncluttered. */}
+                        {Boolean(p.reservedGrams) && (
+                          <div className="mt-1 flex items-center gap-1">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                              Reserved: {formatGrams(p.reservedGrams!)}
+                            </span>
+                          </div>
+                        )}
 
                         <div className="mt-1 flex gap-1">
                           {[

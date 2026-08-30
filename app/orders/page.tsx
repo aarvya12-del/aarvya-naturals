@@ -383,8 +383,10 @@ export default function OrdersPage() {
                     </div>
                   )}
 
-                  {/* Tracking — always clickable, whether or not details exist yet */}
-                  {!isCancelled && (
+                  {/* Tracking — courier-only panel (trackingNumber concept
+                      doesn't apply to Aarvya Delivery, which uses the
+                      separate "Track Live Location" button above instead) */}
+                  {!isCancelled && order.deliveryMethod !== "Aarvya Delivery" && (
                     <div className="mt-4">
                       <button
                         onClick={() => toggleTracking(order.id)}

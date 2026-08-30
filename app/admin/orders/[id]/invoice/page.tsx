@@ -154,12 +154,6 @@ export default function AdminInvoicePage() {
 
         {/* Status strip */}
         <div className="mt-6 flex flex-wrap gap-3 text-xs">
-          <span className="rounded-full bg-blue-50 px-3 py-1 font-semibold text-[#0B3C8C]">
-            Order: {order.orderStatus ?? "Pending"}
-          </span>
-          <span className="rounded-full bg-green-50 px-3 py-1 font-semibold text-green-700">
-            Payment: {order.paymentStatus ?? "Pending"}
-          </span>
           {order.tracking?.trackingNumber && (
             <span className="rounded-full bg-gray-100 px-3 py-1 font-semibold text-gray-700">
               {order.tracking.courier}: {order.tracking.trackingNumber}

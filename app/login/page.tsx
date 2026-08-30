@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sessionExpired = searchParams.get("sessionExpired") === "1";
   const { user } = useAuth();
   const { addToCart } = useCart();
   const [email,setEmail]=useState("");
@@ -66,6 +68,12 @@ export default function LoginPage() {
           <h1 className="text-4xl font-bold text-[#0B3C8C]">Welcome Back</h1>
           <p className="mt-3 text-gray-600">Login to continue shopping with Aarvya Naturals.</p>
 
+          {sessionExpired && (
+            <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700">
+              Your session expired for security. Please log in again.
+            </p>
+          )}
+
           <form onSubmit={login} className="mt-10 space-y-5">
             <input type="email" required placeholder="Email Address" value={email} onChange={(e)=>setEmail(e.target.value)} className="w-full rounded-xl border-2 border-gray-300 p-4 focus:border-[#0B3C8C] outline-none"/>
             <input type="password" required placeholder="Password" value={password} onChange={(e)=>setPassword(e.target.value)} className="w-full rounded-xl border-2 border-gray-300 p-4 focus:border-[#0B3C8C] outline-none"/>
@@ -102,5 +110,13 @@ export default function LoginPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageContent />
+    </Suspense>
   );
 }
