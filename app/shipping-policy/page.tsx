@@ -51,9 +51,12 @@ export default function ShippingPolicyPage() {
 
       <PolicySection heading="Shipping Charges">
         <p>
-          Shipping charges are calculated during checkout based on your
-          delivery location. Free shipping promotions may be offered
-          occasionally.
+          Shipping charges are calculated during checkout based on the
+          total weight of your order and your delivery location. Weight is
+          rounded up to the next whole kilogram, and the charge is the
+          per-kg rate for your area multiplied by that weight. For
+          selected nearby areas in Coimbatore, a flat delivery charge
+          applies, and delivery is free on orders of ₹500 and above.
         </p>
       </PolicySection>
 

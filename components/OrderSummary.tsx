@@ -124,6 +124,12 @@ export default function OrderSummary({
           </span>
         </div>
 
+        {shippingCalculated && shippingInfo && shippingInfo.ratePerKg > 0 && (
+          <p className="-mt-2 text-right text-sm text-blue-100">
+            {shippingInfo.message}
+          </p>
+        )}
+
         {shippingCalculated &&
   shippingInfo?.freeDeliveryEligible &&
   !shippingInfo.freeDeliveryUnlocked && (

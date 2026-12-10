@@ -1,5 +1,9 @@
 export const FREE_DELIVERY_THRESHOLD = 500;
 
+// Flat charges for our own nearby delivery zones (not by weight).
+export const BASE_ZONE_CHARGE = 30;
+export const PREFERRED_ZONE_CHARGE = 50;
+
 /**
  * Zone 1
  * Around Ammankovil / Saravanampatti

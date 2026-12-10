@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { calculateShipping } from "@/lib/shipping";
+import { cartWeightGrams } from "@/lib/cartWeight";
 import { useCart } from "@/context/CartContext";
 import { lookupPincode } from "@/lib/pincode";
 import { requestCurrentLocation } from "@/lib/geolocation";
@@ -157,6 +158,7 @@ setAddress((prev) => ({
   );
 
   const shipping = calculateShipping(
+    cartWeightGrams(cart),
     subtotal,
     address.state,
     address.city,

@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { db } from "@/lib/firebase";
 import { calculateShipping } from "@/lib/shipping";
+import { cartWeightGrams } from "@/lib/cartWeight";
 import { requestCurrentLocation } from "@/lib/geolocation";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 import { isValidEmail } from "@/lib/validation";
@@ -41,6 +42,7 @@ const subtotal = useMemo(() => {
 }, [cart]);
 
 const shippingInfo = calculateShipping(
+  cartWeightGrams(cart),
   subtotal,
   address.state,
   address.city,
@@ -96,6 +98,7 @@ const shippingInfo = calculateShipping(
       setAddress(checkoutAddress);
 
       const shipping = calculateShipping(
+  cartWeightGrams(cart),
   cart.reduce(
     (total, item) => total + item.price * item.quantity,
     0
