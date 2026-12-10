@@ -204,7 +204,22 @@ const { addToCart } = useCart();
   onClick={() => {
 
     if (!user) {
-  router.push("/login");
+  // Remember the combo so it is added and checkout resumes right
+  // after the customer logs in or creates an account.
+  sessionStorage.setItem(
+    "pendingBuyNow",
+    JSON.stringify({
+      id: combo.id,
+      slug: combo.slug,
+      name: combo.name,
+      image: combo.image,
+      variant: "Combo Pack",
+      price: combo.price,
+      type: "combo",
+      quantity,
+    })
+  );
+  router.push("/login?next=%2Fcheckout");
   return;
 }
 

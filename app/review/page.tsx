@@ -5,8 +5,11 @@ import { useCart } from "@/context/CartContext";
 import { useCheckout } from "@/context/CheckoutContext";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 import { isValidEmail } from "@/lib/validation";
+import { useAuth } from "@/context/AuthContext";
+import CheckoutAuthGate from "@/components/CheckoutAuthGate";
 
 export default function ReviewPage() {
+  const { user, loading: authLoading } = useAuth();
   const { cart } = useCart();
   const { address, shippingCharge, shippingCalculated } = useCheckout();
 
@@ -31,6 +34,9 @@ export default function ReviewPage() {
     !!address.fullName &&
     locationReady &&
     emailReady;
+
+  if (authLoading) return null;
+  if (!user) return <CheckoutAuthGate next="/checkout" />;
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] py-16">

@@ -9,6 +9,8 @@ import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 import { isValidEmail } from "@/lib/validation";
+import { auth } from "@/lib/firebase";
+import CheckoutAuthGate from "@/components/CheckoutAuthGate";
 
 declare global {
   interface Window {
@@ -19,7 +21,7 @@ declare global {
 export default function PaymentPage() {
   const router = useRouter();
 
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const { cart, clearCart } = useCart();
 
@@ -71,6 +73,15 @@ export default function PaymentPage() {
   const grandTotal = subtotal + shippingCharge;
 
   async function handlePayment() {
+    // Never open Razorpay for a guest: the order can only be saved for
+    // a signed-in account, so taking money from a guest would leave a
+    // paid order with nowhere to live.
+    if (!user) {
+      alert("Please log in or create an account to place your order.");
+      router.replace("/checkout");
+      return;
+    }
+
     if (requiresLocation && (address.latitude == null || address.longitude == null)) {
       alert("Location is required before placing your order.");
       router.replace("/checkout");
@@ -93,10 +104,15 @@ export default function PaymentPage() {
     try {
       setLoading(true);
 
+      // Fetched up front, before the customer pays, so the order can
+      // still be saved even if their session times out mid-payment.
+      const preAuthToken = await user.getIdToken();
+
       const response = await fetch("/api/create-order", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
+    Authorization: `Bearer ${preAuthToken}`,
   },
   body: JSON.stringify({
           amount: grandTotal,
@@ -191,23 +207,18 @@ export default function PaymentPage() {
               return;
             }
 
-            if (!user) {
-              throw new Error(
-                "User not logged in."
-              );
+            // Prefer a fresh token; fall back to the one fetched
+            // before payment if the session has since ended.
+            let completeOrderIdToken = preAuthToken;
+            try {
+              const fresh =
+                await auth.currentUser?.getIdToken();
+              if (fresh) completeOrderIdToken = fresh;
+            } catch {
+              // keep the pre-payment token
             }
 
-            const completeOrderIdToken =
-              await user.getIdToken();
-
-            const completeOrderResponse =
-              await fetch("/api/complete-order", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${completeOrderIdToken}`,
-                },
-                body: JSON.stringify({
+            const completeOrderBody = JSON.stringify({
                   razorpay_order_id:
                     razorpayResponse.razorpay_order_id,
                   razorpay_payment_id:
@@ -237,15 +248,45 @@ export default function PaymentPage() {
                   subtotal,
                   shipping: shippingCharge,
                   grandTotal,
-                }),
-              });
+            });
 
-            const completeOrderResult =
-              await completeOrderResponse.json();
+            // The payment is already captured at this point, so a
+            // transient failure must not lose the order. The server
+            // is idempotent on the payment ID, so retrying is safe.
+            let completeOrderResult: any = null;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const completeOrderResponse =
+                  await fetch("/api/complete-order", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${completeOrderIdToken}`,
+                    },
+                    body: completeOrderBody,
+                  });
 
-            if (!completeOrderResult.success) {
+                completeOrderResult =
+                  await completeOrderResponse.json();
+
+                if (
+                  completeOrderResult.success ||
+                  completeOrderResponse.status < 500
+                ) {
+                  break;
+                }
+              } catch (networkError) {
+                console.error(networkError);
+              }
+
+              if (attempt < 3) {
+                await new Promise((r) => setTimeout(r, 1500 * attempt));
+              }
+            }
+
+            if (!completeOrderResult?.success) {
               throw new Error(
-                completeOrderResult.message ||
+                completeOrderResult?.message ||
                   "Unable to complete order."
               );
             }
@@ -304,7 +345,7 @@ try {
             setLoading(false);
 
             alert(
-              "Unable to save your order. Please contact support if the payment was deducted."
+              `Your payment was received (Payment ID: ${razorpayResponse.razorpay_payment_id}) but we could not save your order automatically.\n\nPlease do NOT pay again. Contact Aarvya Naturals with this Payment ID and we will confirm your order.`
             );
           }
         },
@@ -337,6 +378,9 @@ try {
       alert("Unable to initiate payment.");
     }
   }
+
+  if (authLoading) return null;
+  if (!user) return <CheckoutAuthGate next="/checkout" />;
 
   return (
     <>

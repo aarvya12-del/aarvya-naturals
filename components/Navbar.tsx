@@ -6,10 +6,12 @@ import Link from "next/link";
 import TrustBar from "@/components/navbar/TrustBar";
 import NavLinks from "@/components/navbar/NavLinks";
 import UserMenu from "@/components/navbar/UserMenu";
+import NewProductAlert from "@/components/NewProductAlert";
 
 export default function Navbar() {
   return (
     <div className="print:hidden">
+      <NewProductAlert />
       <TrustBar />
 
       <header className="sticky top-0 z-50 border-b border-[#C9A227]/30 bg-white shadow-sm relative">

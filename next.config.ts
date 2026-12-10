@@ -9,6 +9,22 @@ const nextConfig: NextConfig = {
     // can't open. Serving webp (or the original file) instead of
     // avif fixes both.
     formats: ["image/webp"],
+
+    // Product photos uploaded from the admin panel are stored in
+    // Firebase Storage, so Next's image optimizer must be allowed to
+    // fetch from there.
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "firebasestorage.googleapis.com",
+        pathname: "/v0/b/**",
+      },
+      {
+        protocol: "https",
+        hostname: "storage.googleapis.com",
+        pathname: "/**",
+      },
+    ],
   },
 
   experimental: {

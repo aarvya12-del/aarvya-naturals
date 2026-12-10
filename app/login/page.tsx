@@ -7,11 +7,15 @@ import { signInWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { safeNextPath, registerUrl } from "@/lib/authRedirect";
 
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionExpired = searchParams.get("sessionExpired") === "1";
+  const nextPath = safeNextPath(searchParams.get("next"));
+  const fromCheckout =
+    !!nextPath && /^\/(checkout|review|payment)/.test(nextPath);
   const { user } = useAuth();
   const { addToCart } = useCart();
   const [email,setEmail]=useState("");
@@ -34,9 +38,9 @@ function LoginPageContent() {
     return;
   }
 
-  router.replace("/");
+  router.replace(nextPath || "/");
 
-}, [user, router, addToCart]);
+}, [user, router, addToCart, nextPath]);
 
   async function login(e:React.FormEvent){
     e.preventDefault();
@@ -67,6 +71,13 @@ function LoginPageContent() {
         <section className="p-10 lg:p-14">
           <h1 className="text-4xl font-bold text-[#0B3C8C]">Welcome Back</h1>
           <p className="mt-3 text-gray-600">Login to continue shopping with Aarvya Naturals.</p>
+
+          {fromCheckout && (
+            <p className="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm font-medium text-[#0B3C8C]">
+              Log in or create an account to place your order and track it.
+              Your cart is saved.
+            </p>
+          )}
 
           {sessionExpired && (
             <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-700">
@@ -104,7 +115,7 @@ function LoginPageContent() {
             <div>✓ Personalized shopping experience</div>
           </div>
 
-          <Link href="/register" className="mt-12 inline-block rounded-full bg-white px-8 py-4 font-bold text-[#0B3C8C] hover:bg-blue-50">
+          <Link href={nextPath ? registerUrl(nextPath) : "/register"} className="mt-12 inline-block rounded-full bg-white px-8 py-4 font-bold text-[#0B3C8C] hover:bg-blue-50">
             Create Free Account
           </Link>
         </section>

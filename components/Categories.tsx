@@ -1,27 +1,41 @@
 import Image from "next/image";
 import Link from "next/link";
+import { getActiveCategories, getCategoryRenames } from "@/lib/categories";
 
-const categories = [
+type CategoryCard = {
+  key?: string; // the built-in category name this card filters by
+  image: string;
+  title: string;
+  description: string;
+  link: string;
+  imageClass?: string;
+};
+
+const categories: CategoryCard[] = [
   {
     image: "/images/categories/dry-fruits.png",
+    key: "Dry Fruits",
     title: "Premium Dry Fruits",
     description: "Almonds, Cashews, Pistachios, Walnuts & Raisins",
     link: "/products?category=" + encodeURIComponent("Dry Fruits"),
   },
   {
     image: "/images/categories/healthy-seeds.png",
+    key: "Seeds",
     title: "Healthy Seeds",
     description: "Pumpkin, Sunflower, Flax, Chia & More",
     link: "/products?category=" + encodeURIComponent("Seeds"),
   },
   {
     image: "/images/categories/honey-collection.png",
+    key: "Honey Collection",
     title: "Honey Collection",
     description: "Honey Amla, Honey Fig & Nuts in Honey",
     link: "/products?category=" + encodeURIComponent("Honey Collection"),
   },
   {
   image: "/images/categories/red-wine.png",
+  key: "Healthy Essentials",
   title: "Non Alcoholic Red Wine",
   description: "Premium Imported Non Alcoholic Red Wine",
   link: "/products?category=" + encodeURIComponent("Healthy Essentials"),
@@ -35,13 +49,41 @@ const categories = [
   },
   {
     image: "/images/categories/healthy-snacks.png",
+    key: "Healthy Snacks",
     title: "Healthy Snacks",
     description: "Fruit Chips, Vegetable Chips & More",
     link: "/products?category=" + encodeURIComponent("Healthy Snacks"),
   },
 ];
 
-export default function Categories() {
+export default async function Categories() {
+  // Categories created in Admin > Categories are added after the built-in ones.
+  const custom = await getActiveCategories();
+
+  // A built-in category renamed in Admin > Categories: use the new name
+  // as the card title and in its link, so the filter still finds products.
+  const renames = await getCategoryRenames();
+  const builtIn: CategoryCard[] = categories.map((c) => {
+    const renamed = c.key ? renames[c.key] : undefined;
+    return renamed
+      ? {
+          ...c,
+          title: renamed,
+          link: "/products?category=" + encodeURIComponent(renamed),
+        }
+      : c;
+  });
+
+  const allCards: CategoryCard[] = [
+    ...builtIn,
+    ...custom.map((c) => ({
+      image: c.image as string,
+      title: c.name,
+      description: c.description || `Explore our ${c.name} collection`,
+      link: "/products?category=" + encodeURIComponent(c.name),
+    })),
+  ];
+
   return (
     <section className="bg-white py-20">
       <div className="mx-auto max-w-[1500px] px-6">
@@ -70,7 +112,7 @@ export default function Categories() {
 
         <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
 
-          {categories.map((category) => (
+          {allCards.map((category) => (
 
             <Link
               key={category.title}

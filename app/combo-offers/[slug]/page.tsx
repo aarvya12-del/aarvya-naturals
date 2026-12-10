@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getComboBySlug } from "@/lib/firestoreProducts";
 import ComboDetailPageClient from "./ComboDetailPageClient";
+import { absoluteUrl } from "@/lib/absoluteUrl";
 
 const SITE_URL = "https://www.aarvyanaturals.in";
 
@@ -48,7 +49,7 @@ export default async function ComboDetailPage({ params }: Props) {
         "@type": "Product",
         name: combo.name,
         description: combo.shortDescription || combo.description,
-        image: `${SITE_URL}${combo.image}`,
+        image: absoluteUrl(combo.image),
         sku: String(combo.id),
         brand: {
           "@type": "Brand",

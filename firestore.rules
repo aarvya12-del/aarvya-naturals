@@ -153,6 +153,44 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- Banners (offer / combo announcements) ----------
+    // Shown on the public homepage and Combo Offers page
+    // (components/PromoBanners.tsx), so anyone can read them. Only the
+    // admin panel (Admin > Banners) can create, edit or delete.
+
+    match /banners/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Categories (homepage cards) ----------
+    // Created in Admin > Categories; shown on the public homepage.
+
+    match /categories/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Reels (Instagram links shown on the website) ----------
+    // Just links to public Instagram reels, shown on the homepage and
+    // /reels, so anyone can read them. Only the admin panel
+    // (Admin > Reels) can add, change or remove them.
+
+    match /reels/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- Announcements (new products / price changes) ----------
+    // Shown in the navbar bell and the "new arrival" strip. Created only
+    // by the server route /api/admin/announce (Admin SDK, which bypasses
+    // these rules), so clients can read but never write.
+
+    match /announcements/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // ---------- Default deny ----------
     // Anything not explicitly matched above is blocked, including any
     // collection added later that forgets to add its own rule. If you

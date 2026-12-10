@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import NotificationBell from "@/components/navbar/NotificationBell";
 
 import {
   ShoppingCart,
@@ -67,7 +68,10 @@ export default function UserMenu() {
   const closeMenu = () => setOpen(false);
 
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex items-center gap-3 sm:gap-5">
+
+      {/* Updates bell — logged-in customers only (renders nothing otherwise) */}
+      <NotificationBell />
 
       {/* Cart — sits to the left of Account/Login */}
 

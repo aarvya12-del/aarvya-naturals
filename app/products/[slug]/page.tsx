@@ -7,6 +7,7 @@ import ProductPurchase from "@/components/ProductPurchase";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
 import ProductReviews from "@/components/ProductReviews";
 import RecentlyViewed from "@/components/RecentlyViewed";
+import { absoluteUrl } from "@/lib/absoluteUrl";
 
 const SITE_URL = "https://www.aarvyanaturals.in";
 
@@ -75,7 +76,7 @@ export default async function ProductPage({ params }: Props) {
     "@type": "Product",
     name: product.name,
     description: product.shortDescription || product.description,
-    image: `${SITE_URL}${product.image}`,
+    image: absoluteUrl(product.image),
     sku: String(product.id),
     brand: {
       "@type": "Brand",
@@ -178,7 +179,7 @@ export default async function ProductPage({ params }: Props) {
 
             <div className="overflow-hidden rounded-[32px] bg-white shadow-xl">
 
-  <div className="relative h-[700px] overflow-hidden bg-gray-50">
+  <div className="relative aspect-square w-full overflow-hidden bg-white">
 
     <Image
       src={product.image}
@@ -186,7 +187,7 @@ export default async function ProductPage({ params }: Props) {
       fill
       priority
       sizes="(max-width:768px)100vw,50vw"
-      className="object-cover transition-transform duration-700 hover:scale-105"
+      className="object-contain transition-transform duration-700 hover:scale-105"
     />
 
     <WishlistHeartButton

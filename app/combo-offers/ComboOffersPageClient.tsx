@@ -6,6 +6,7 @@ import { getAllCombosFromFirestore } from "@/lib/firestoreProducts";
 import ComboListCard from "@/components/ComboListCard";
 import FiltersSidebar, { type CategoryCount } from "@/components/FiltersSidebar";
 import Breadcrumb from "@/components/Breadcrumb";
+import PromoBanners from "@/components/PromoBanners";
 import { SlidersHorizontal, Search, X } from "@/components/Icons";
 
 const PAGE_SIZE = 12;
@@ -111,6 +112,8 @@ export default function ComboOffersPageClient() {
     <main className="min-h-screen bg-gray-50 pb-20">
       <div className="mx-auto max-w-7xl px-6 pt-8">
         <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Combo Offers" }]} />
+
+        <PromoBanners placement="combos" className="pt-5" />
 
         {/* Title + toolbar */}
         <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">

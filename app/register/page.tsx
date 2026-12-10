@@ -1,16 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createUserWithEmailAndPassword, signInWithPopup, updateProfile } from "firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, googleProvider, db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
+import { safeNextPath, loginUrl } from "@/lib/authRedirect";
 
-export default function RegisterPage() {
+function RegisterPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { addToCart } = useCart();
+  const nextPath = safeNextPath(searchParams.get("next"));
+  const fromCheckout =
+    !!nextPath && /^\/(checkout|review|payment)/.test(nextPath);
 
   const [name,setName]=useState("");
   const [phone,setPhone]=useState("");
@@ -19,7 +26,21 @@ export default function RegisterPage() {
   const [confirmPassword,setConfirmPassword]=useState("");
   const [loading,setLoading]=useState(false);
 
-  useEffect(()=>{ if(user) router.replace("/"); },[user,router]);
+  useEffect(()=>{
+    if(!user) return;
+
+    // A "Buy Now" started while logged out is resumed here, the same
+    // way the login page does it.
+    const pendingBuyNow = sessionStorage.getItem("pendingBuyNow");
+    if (pendingBuyNow) {
+      addToCart(JSON.parse(pendingBuyNow));
+      sessionStorage.removeItem("pendingBuyNow");
+      router.replace("/checkout");
+      return;
+    }
+
+    router.replace(nextPath || "/");
+  },[user,router,addToCart,nextPath]);
 
   async function register(e:React.FormEvent){
     e.preventDefault();
@@ -44,7 +65,7 @@ export default function RegisterPage() {
         isActive:true,
         createdAt:serverTimestamp()
       });
-      router.replace("/");
+      router.replace(nextPath || "/");
     }catch(error:any){
       alert(error.message);
     }finally{
@@ -69,7 +90,7 @@ export default function RegisterPage() {
         isActive:true,
         createdAt:serverTimestamp()
       },{merge:true});
-      router.replace("/");
+      router.replace(nextPath || "/");
     }catch(error:any){
       alert(error.message);
     }finally{
@@ -90,12 +111,19 @@ export default function RegisterPage() {
             <div>✓ Faster checkout</div>
             <div>✓ Exclusive offers</div>
           </div>
-          <Link href="/login" className="mt-12 inline-block rounded-full bg-white px-8 py-4 font-bold text-[#0B3C8C]">Already have an account? Login</Link>
+          <Link href={nextPath ? loginUrl(nextPath) : "/login"} className="mt-12 inline-block rounded-full bg-white px-8 py-4 font-bold text-[#0B3C8C]">Already have an account? Login</Link>
         </section>
 
         <section className="p-10 lg:p-14">
           <h1 className="text-4xl font-bold text-[#0B3C8C]">Create Account</h1>
           <p className="mt-3 text-gray-600">Join Aarvya Naturals today.</p>
+
+          {fromCheckout && (
+            <p className="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-sm font-medium text-[#0B3C8C]">
+              Create an account to place your order and track it. Your cart
+              is saved.
+            </p>
+          )}
 
           <form onSubmit={register} className="mt-8 space-y-4">
             <input required placeholder="Full Name" value={name} onChange={e=>setName(e.target.value)} className="w-full rounded-xl border-2 border-gray-300 p-4 outline-none focus:border-[#0B3C8C]" />
@@ -124,5 +152,13 @@ export default function RegisterPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={null}>
+      <RegisterPageContent />
+    </Suspense>
   );
 }

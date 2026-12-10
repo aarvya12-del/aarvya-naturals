@@ -1,19 +1,28 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getAllProductsFromFirestore } from "@/lib/firestoreProducts";
+import { getActiveCategories, getCategoryRenames } from "@/lib/categories";
 
-const QUICK_CATEGORIES = [
+const QUICK_CATEGORIES: {
+  key?: string; // the built-in category name this tile filters by
+  image: string;
+  title: string;
+  href: string;
+}[] = [
   {
+    key: "Dry Fruits",
     image: "/images/categories/dry-fruits.png",
     title: "Dry Fruits",
     href: "/products?category=Dry%20Fruits",
   },
   {
+    key: "Seeds",
     image: "/images/categories/healthy-seeds.png",
     title: "Seeds",
     href: "/products?category=Seeds",
   },
   {
+    key: "Healthy Snacks",
     image: "/images/categories/healthy-snacks.png",
     title: "Snacks",
     href: "/products?category=Healthy%20Snacks",
@@ -24,6 +33,7 @@ const QUICK_CATEGORIES = [
     href: "/combo-offers",
   },
   {
+    key: "Honey Collection",
     image: "/images/categories/honey-collection.png",
     title: "Honey",
     href: "/products?category=Honey%20Collection",
@@ -38,6 +48,27 @@ const QUICK_CATEGORIES = [
 export default async function MobileQuickShop() {
   const allProducts = await getAllProductsFromFirestore();
 
+  // Categories created in Admin > Categories are added after the built-in ones.
+  const custom = await getActiveCategories();
+
+  // Built-in categories renamed in Admin > Categories keep working.
+  const renames = await getCategoryRenames();
+  const builtIn = QUICK_CATEGORIES.map((c) => {
+    const renamed = c.key ? renames[c.key] : undefined;
+    return renamed
+      ? { ...c, title: renamed, href: "/products?category=" + encodeURIComponent(renamed) }
+      : c;
+  });
+
+  const quickCategories = [
+    ...builtIn,
+    ...custom.map((c) => ({
+      image: c.image as string,
+      title: c.name,
+      href: "/products?category=" + encodeURIComponent(c.name),
+    })),
+  ];
+
   const bestSellers = allProducts
     .filter((p) => (p.bestseller || p.featured) && p.stock !== false)
     .slice(0, 8);
@@ -50,7 +81,7 @@ export default async function MobileQuickShop() {
         <h2 className="text-sm font-bold text-gray-800">Shop by Category</h2>
 
         <div className="mt-3 grid grid-cols-4 gap-x-2 gap-y-4">
-          {QUICK_CATEGORIES.map((cat) => (
+          {quickCategories.map((cat) => (
             <Link
               key={cat.title}
               href={cat.href}

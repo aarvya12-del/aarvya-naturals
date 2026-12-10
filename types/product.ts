@@ -25,6 +25,11 @@ export interface Product {
   bestseller: boolean;
   newArrival: boolean;
 
+  // Set when an admin hides the product temporarily. It's invisible to
+  // customers until this date (YYYY-MM-DD, India time), then returns
+  // automatically.
+  hiddenUntil?: string;
+
   stock: boolean;
 
   // WEIGHT-BASED tracking — used when a product has more than one

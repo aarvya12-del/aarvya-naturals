@@ -14,9 +14,10 @@ import { calculateShipping } from "@/lib/shipping";
 import { requestCurrentLocation } from "@/lib/geolocation";
 import { isFreeDeliveryEligiblePincode } from "@/config/freeDeliveryZones";
 import { isValidEmail } from "@/lib/validation";
+import CheckoutAuthGate from "@/components/CheckoutAuthGate";
 
 export default function CheckoutPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { cart } = useCart();
 
   const {
@@ -170,6 +171,12 @@ const shippingInfo = calculateShipping(
   // The order confirmation email — and the admin's own new-order
   // notification — both depend on this being filled in correctly.
   const emailReady = isValidEmail(address.email);
+
+  // An account is required to place an order (so it is saved, trackable
+  // and emailed). Guests see the sign-up / log-in prompt instead of the
+  // form; their cart is kept and they return here afterwards.
+  if (authLoading) return null;
+  if (!user) return <CheckoutAuthGate next="/checkout" />;
 
   return (
     <main className="min-h-screen bg-[#FDFBF7] py-16">

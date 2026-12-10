@@ -4,6 +4,7 @@ import "./globals.css";
 
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import FloatingReels from "@/components/FloatingReels";
 
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -100,6 +101,7 @@ export default function RootLayout({
                   {children}
 
                   <Footer />
+                  <FloatingReels />
                 </OrderProvider>
               </CheckoutProvider>
             </WishlistProvider>
