@@ -79,21 +79,19 @@ export default function FloatingReels() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Watch our Instagram reels"
-          className="fixed left-3 top-44 z-[90] sm:left-6"
+          className="fixed left-0 top-1/2 z-[90] -translate-y-1/2"
         >
-          {/* soft glowing ring so it catches the eye */}
-          <span className="absolute inset-0 animate-ping rounded-full bg-pink-500/40" />
-          <span className="relative flex items-center gap-3 rounded-full bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] py-2.5 pl-2.5 pr-5 text-white shadow-2xl ring-4 ring-white/90 transition hover:scale-110 animate-[bounce_2.5s_ease-in-out_infinite]">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl text-[#E1306C] shadow">
+          {/* glow so it catches the eye */}
+          <span className="absolute inset-0 animate-ping rounded-r-2xl bg-pink-500/30" />
+          <span className="relative flex w-12 flex-col items-center gap-3 rounded-r-2xl bg-gradient-to-b from-[#833AB4] via-[#E1306C] to-[#F77737] px-1.5 py-4 text-white shadow-2xl ring-2 ring-white/90 transition hover:w-14 sm:w-14 sm:hover:w-16">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-base text-[#E1306C] shadow sm:h-10 sm:w-10">
               ▶
             </span>
-            <span className="text-left leading-tight">
-              <span className="block text-[10px] font-bold uppercase tracking-widest text-yellow-200">
-                New · Instagram
-              </span>
-              <span className="block text-base font-extrabold sm:text-lg">
-                Watch Our Reels
-              </span>
+            <span
+              className="text-sm font-extrabold uppercase tracking-widest"
+              style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
+            >
+              Watch Reels
             </span>
           </span>
         </button>
