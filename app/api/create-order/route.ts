@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
+import { FieldValue } from "firebase-admin/firestore";
 import { verifyFirebaseIdToken } from "@/lib/verifyFirebaseIdToken";
+import { adminDbOnly } from "@/lib/firebaseAdminFirestore";
+import {
+  PENDING_ORDERS,
+  isValidCheckoutDetails,
+  type CheckoutDetails,
+} from "@/lib/finalizeOrder";
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID!,
   key_secret: process.env.RAZORPAY_KEY_SECRET!,
 });
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,8 +33,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    let uid: string;
     try {
-      await verifyFirebaseIdToken(idToken);
+      const decoded = await verifyFirebaseIdToken(idToken);
+      uid = decoded.uid;
     } catch {
       return NextResponse.json(
         { success: false, message: "Your session has expired. Please log in again." },
@@ -32,22 +44,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { amount } = await req.json();
+    const body = await req.json();
+    const checkout: CheckoutDetails | undefined = body.checkout;
 
-    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+    // The full checkout (customer, address, cart, totals) is saved
+    // BEFORE payment, so the Razorpay webhook can still create the
+    // order if the customer's browser never comes back after paying.
+    // See lib/finalizeOrder.ts.
+    if (!isValidCheckoutDetails(checkout)) {
       return NextResponse.json(
-        { success: false, message: "Invalid amount" },
+        { success: false, message: "Missing or invalid checkout details" },
         { status: 400 }
       );
     }
 
-    const options = {
-      amount: Math.round(amount * 100),
+    const amountPaise = Math.round(checkout.grandTotal * 100);
+
+    const order = await razorpay.orders.create({
+      amount: amountPaise,
       currency: "INR",
       receipt: `receipt_${Date.now()}`,
-    };
+      notes: { uid },
+    });
 
-    const order = await razorpay.orders.create(options);
+    await adminDbOnly.collection(PENDING_ORDERS).doc(order.id).set({
+      ...checkout,
+      userId: uid,
+      razorpayOrderId: order.id,
+      amountPaise,
+      status: "awaiting_payment",
+      createdAt: FieldValue.serverTimestamp(),
+    });
 
     return NextResponse.json(order);
   } catch (error) {

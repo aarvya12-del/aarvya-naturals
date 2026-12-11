@@ -9,6 +9,8 @@ import { updateOrderEverywhere, TrackingInfo } from "@/lib/orderStatus";
 import { AARVYA_COURIERS } from "@/lib/courierTracking/courierCodes";
 import type { ShipmentEvent } from "@/lib/courierTracking/types";
 import type { CartItem } from "@/context/CartContext";
+import WhatsAppUpdateCard from "@/components/admin/WhatsAppUpdateCard";
+import { toWhatsAppNumber } from "@/lib/whatsappMessages";
 
 type OrderDetail = {
   id: string;
@@ -64,6 +66,9 @@ type OrderDetail = {
   refundAmount?: number;
   refundReason?: string | null;
   refundedAt?: string;
+  // Which tap-to-send WhatsApp updates the admin has already sent
+  // (see components/admin/WhatsAppUpdateCard.tsx).
+  whatsappSent?: string[];
   createdAt?: { toDate: () => Date };
 };
 
@@ -483,7 +488,7 @@ export default function AdminOrderDetailPage() {
     </a>
 
     <a
-      href={`https://wa.me/91${order.customer?.mobile}`}
+      href={`https://wa.me/${toWhatsAppNumber(order.customer?.mobile) ?? ""}`}
       target="_blank"
       rel="noopener noreferrer"
       className="rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5d]"
@@ -619,6 +624,22 @@ export default function AdminOrderDetailPage() {
               </p>
             )}
           </div>
+
+          <WhatsAppUpdateCard
+            order={order}
+            onSent={(kind) =>
+              setOrder((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      whatsappSent: Array.from(
+                        new Set([...(prev.whatsappSent ?? []), kind])
+                      ),
+                    }
+                  : prev
+              )
+            }
+          />
 
           <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-bold text-gray-800">

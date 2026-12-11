@@ -3,9 +3,29 @@ import {
   sendOrderConfirmationEmail,
   sendAdminOrderNotification,
 } from "@/lib/notifications";
+import { verifyFirebaseIdToken } from "@/lib/verifyFirebaseIdToken";
+import { ADMIN_EMAILS } from "@/config/admin";
+
+// Checkout no longer calls this: order confirmation emails are sent
+// server-side by lib/finalizeOrder.ts when the order is created. It's
+// kept only for an admin to resend a confirmation by hand, and is
+// admin-only so nobody else can use it to send email from our domain.
 
 export async function POST(req: NextRequest) {
   try {
+    const idToken = req.headers.get("authorization")?.replace("Bearer ", "");
+    if (!idToken) {
+      return NextResponse.json({ success: false, message: "Not authenticated" }, { status: 401 });
+    }
+    try {
+      const decoded = await verifyFirebaseIdToken(idToken);
+      if (!decoded.email || !ADMIN_EMAILS.includes(decoded.email)) {
+        return NextResponse.json({ success: false, message: "Not authorized" }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ success: false, message: "Invalid or expired session" }, { status: 401 });
+    }
+
     const data = await req.json();
 
     // These two are independent — a customer with a bad/missing email

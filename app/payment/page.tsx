@@ -108,15 +108,38 @@ export default function PaymentPage() {
       // still be saved even if their session times out mid-payment.
       const preAuthToken = await user.getIdToken();
 
+      // Saved on the server before payment, so the order can still be
+      // created by Razorpay's webhook if this page never gets the
+      // payment callback (see lib/finalizeOrder.ts).
+      const checkout = {
+        customer: {
+          name: address.fullName,
+          email: address.email,
+          mobile: address.mobile,
+        },
+        address: {
+          house: address.house,
+          street: address.street,
+          area: address.area,
+          city: address.city,
+          state: address.state,
+          pincode: address.pincode,
+          latitude: address.latitude,
+          longitude: address.longitude,
+        },
+        products: cart,
+        subtotal,
+        shipping: shippingCharge,
+        grandTotal,
+      };
+
       const response = await fetch("/api/create-order", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
     Authorization: `Bearer ${preAuthToken}`,
   },
-  body: JSON.stringify({
-          amount: grandTotal,
-        }),
+  body: JSON.stringify({ checkout }),
       });
 
       const order = await response.json();
@@ -218,36 +241,14 @@ export default function PaymentPage() {
               // keep the pre-payment token
             }
 
+            // The server builds the order from the checkout it saved
+            // before payment; this copy is only a fallback for a
+            // checkout that started before that change was deployed.
             const completeOrderBody = JSON.stringify({
-                  razorpay_order_id:
-                    razorpayResponse.razorpay_order_id,
-                  razorpay_payment_id:
-                    razorpayResponse.razorpay_payment_id,
-                  razorpay_signature:
-                    razorpayResponse.razorpay_signature,
-
-                  customer: {
-                    name: address.fullName,
-                    email: address.email,
-                    mobile: address.mobile,
-                  },
-
-                  address: {
-                    house: address.house,
-                    street: address.street,
-                    area: address.area,
-                    city: address.city,
-                    state: address.state,
-                    pincode:
-                      address.pincode,
-                    latitude: address.latitude,
-                    longitude: address.longitude,
-                  },
-
-                  products: cart,
-                  subtotal,
-                  shipping: shippingCharge,
-                  grandTotal,
+              razorpay_order_id: razorpayResponse.razorpay_order_id,
+              razorpay_payment_id: razorpayResponse.razorpay_payment_id,
+              razorpay_signature: razorpayResponse.razorpay_signature,
+              ...checkout,
             });
 
             // The payment is already captured at this point, so a
@@ -293,43 +294,10 @@ export default function PaymentPage() {
 
             const orderId = completeOrderResult.orderId as string;
   
-try {
-  const emailResponse = await fetch("/api/send-order-email", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      customerName: address.fullName,
-      customerEmail: address.email,
-      customerMobile: address.mobile,
-      customerAddress: `${address.house}, ${address.street}, ${address.area}, ${address.city}, ${address.state} - ${address.pincode}`,
-      paymentId:
-        razorpayResponse.razorpay_payment_id,
-      orderId,
-      total: grandTotal,
-      items: cart.map((item) => ({
-        name: item.name,
-        variant: item.variant,
-        quantity: item.quantity,
-        price: item.price,
-      })),
-    }),
-  });
+            // Confirmation emails (customer + admin) are now sent by
+            // the server when the order is created, so they still go
+            // out even if this page is closed right after paying.
 
-  // fetch() only throws on network failure, not on a non-2xx
-  // response — checking the body explicitly is what actually
-  // surfaces a failed send (e.g. Resend rejecting the request).
-  const emailResult = await emailResponse.json();
-  if (!emailResult.success) {
-    console.error("Order confirmation email(s) failed:", emailResult);
-  }
-} catch (error) {
-  console.error(
-    "Failed to send email:",
-    error
-  );
-}
             orderCompletedRef.current = true;
 
             clearCart();
@@ -345,7 +313,7 @@ try {
             setLoading(false);
 
             alert(
-              `Your payment was received (Payment ID: ${razorpayResponse.razorpay_payment_id}) but we could not save your order automatically.\n\nPlease do NOT pay again. Contact Aarvya Naturals with this Payment ID and we will confirm your order.`
+              `Your payment was received (Payment ID: ${razorpayResponse.razorpay_payment_id}).\n\nWe're confirming your order in the background — it should appear in My Orders within a few minutes, and you'll get a confirmation email.\n\nPlease do NOT pay again. If it doesn't appear, contact Aarvya Naturals with this Payment ID.`
             );
           }
         },
