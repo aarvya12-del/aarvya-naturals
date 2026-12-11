@@ -13,6 +13,7 @@ import {
   isValidCheckoutDetails,
   type CheckoutDetails,
 } from "@/lib/finalizeOrder";
+import { priceCheckoutOnServer } from "@/lib/serverPricing";
 
 type CompleteOrderBody = Partial<CheckoutDetails> & {
   razorpay_order_id: string;
@@ -120,11 +121,24 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+      // Re-price on the server here too, so this path can't be used
+      // to pay a lower, browser-edited price either.
+      const pricing = await priceCheckoutOnServer(fallback.products, fallback.address);
+      if (!pricing.ok) {
+        return NextResponse.json({ success: false, message: pricing.message }, { status: 400 });
+      }
+      const priced = pricing.priced;
+
       await pendingRef.create({
-        ...fallback,
+        customer: fallback.customer,
+        address: fallback.address,
+        products: priced.products,
+        subtotal: priced.subtotal,
+        shipping: priced.shipping,
+        grandTotal: priced.grandTotal,
         userId: uid,
         razorpayOrderId: razorpay_order_id,
-        amountPaise: Math.round(fallback.grandTotal * 100),
+        amountPaise: Math.round(priced.grandTotal * 100),
         status: "awaiting_payment",
         createdAt: FieldValue.serverTimestamp(),
       }).catch((err: { code?: number }) => {

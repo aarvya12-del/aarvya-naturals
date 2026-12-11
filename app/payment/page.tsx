@@ -133,16 +133,33 @@ export default function PaymentPage() {
         grandTotal,
       };
 
-      const response = await fetch("/api/create-order", {
-  method: "POST",
-  headers: {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${preAuthToken}`,
-  },
-  body: JSON.stringify({ checkout }),
-      });
+      const createOrder = (acceptServerPrices: boolean) =>
+        fetch("/api/create-order", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${preAuthToken}`,
+          },
+          body: JSON.stringify({ checkout, acceptServerPrices }),
+        }).then((r) => r.json());
 
-      const order = await response.json();
+      let order = await createOrder(false);
+
+      // The server re-prices everything from our product list. If a
+      // price changed since this item went into the cart, show the real
+      // total and only continue if the customer agrees.
+      if (order.priceChanged) {
+        const ok = confirm(
+          `Some prices have been updated since you added these items.\n\n` +
+            `Updated total: ₹${order.grandTotal} (was ₹${order.clientGrandTotal})\n\n` +
+            `Continue to payment?`
+        );
+        if (!ok) {
+          setLoading(false);
+          return;
+        }
+        order = await createOrder(true);
+      }
 
       if (!order.id) {
         throw new Error(
@@ -343,7 +360,11 @@ export default function PaymentPage() {
 
       setLoading(false);
 
-      alert("Unable to initiate payment.");
+      alert(
+        error instanceof Error && error.message
+          ? error.message
+          : "Unable to initiate payment."
+      );
     }
   }
 

@@ -8,6 +8,7 @@ import {
   isValidCheckoutDetails,
   type CheckoutDetails,
 } from "@/lib/finalizeOrder";
+import { priceCheckoutOnServer, sameAmount } from "@/lib/serverPricing";
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID!,
@@ -58,7 +59,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const amountPaise = Math.round(checkout.grandTotal * 100);
+    // Never charge what the browser says. Re-price every item from
+    // Firestore and recompute shipping (lib/serverPricing.ts).
+    const pricing = await priceCheckoutOnServer(checkout.products, checkout.address);
+    if (!pricing.ok) {
+      return NextResponse.json({ success: false, message: pricing.message }, { status: 400 });
+    }
+    const priced = pricing.priced;
+
+    // Prices can change while something sits in a cart. Tell the
+    // customer the real total and let them confirm before paying.
+    if (!sameAmount(priced.grandTotal, checkout.grandTotal) && body.acceptServerPrices !== true) {
+      return NextResponse.json(
+        {
+          success: false,
+          priceChanged: true,
+          message: "Some prices have changed since you added these items.",
+          subtotal: priced.subtotal,
+          shipping: priced.shipping,
+          grandTotal: priced.grandTotal,
+          clientGrandTotal: checkout.grandTotal,
+        },
+        { status: 409 }
+      );
+    }
+
+    const amountPaise = Math.round(priced.grandTotal * 100);
 
     const order = await razorpay.orders.create({
       amount: amountPaise,
@@ -68,7 +94,13 @@ export async function POST(req: NextRequest) {
     });
 
     await adminDbOnly.collection(PENDING_ORDERS).doc(order.id).set({
-      ...checkout,
+      customer: checkout.customer,
+      address: checkout.address,
+      // Server-priced lines and totals, never the browser's.
+      products: priced.products,
+      subtotal: priced.subtotal,
+      shipping: priced.shipping,
+      grandTotal: priced.grandTotal,
       userId: uid,
       razorpayOrderId: order.id,
       amountPaise,
