@@ -41,7 +41,7 @@ const QUICK_CATEGORIES: {
   {
     image: "/images/categories/red-wine.png",
     title: "Wine",
-    href: "/products",
+    href: "/products/non-alcoholic-red-wine",
   },
 ];
 

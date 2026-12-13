@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { Product } from "@/types/product";
 import { getAllProductsFromFirestore } from "@/lib/firestoreProducts";
 import ProductListCard from "@/components/ProductListCard";
@@ -21,11 +21,18 @@ const SORT_LABELS: Record<SortOption, string> = {
 };
 
 function ProductsContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const categoryFromUrl = searchParams.get("category") || "All";
-  const selectedCategory = categoryFromUrl;
+
+  // The selected category lives in local state so switching categories
+  // updates the list instantly. It still follows the URL whenever a link
+  // (home page category cards, breadcrumbs) opens this page with
+  // ?category=...
+  const [selectedCategory, setSelectedCategory] = useState(categoryFromUrl);
+  useEffect(() => {
+    setSelectedCategory(categoryFromUrl);
+  }, [categoryFromUrl]);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,12 +73,20 @@ function ProductsContent() {
   }, [priceInitialized, products.length, maxPrice]);
 
   const handleCategoryChange = (category: string) => {
+    // Clicking the already-ticked category again unticks it (back to All).
+    const next =
+      category === selectedCategory && category !== "All" ? "All" : category;
+
     setPage(1);
-    if (category === "All") {
-      router.push("/products");
-    } else {
-      router.replace(`/products?category=${encodeURIComponent(category)}`);
-    }
+    setSelectedCategory(next);
+    setShowFiltersMobile(false);
+
+    // Keep the address bar in sync (so the link can be shared / refreshed)
+    // without a full Next.js navigation, which was leaving the old
+    // category selected.
+    const url =
+      next === "All" ? "/products" : `/products?category=${encodeURIComponent(next)}`;
+    window.history.replaceState(null, "", url);
   };
 
   const handleClearAll = () => {

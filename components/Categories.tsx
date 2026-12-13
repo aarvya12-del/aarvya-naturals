@@ -34,13 +34,14 @@ const categories: CategoryCard[] = [
     link: "/products?category=" + encodeURIComponent("Honey Collection"),
   },
   {
-  image: "/images/categories/red-wine.png",
-  key: "Healthy Essentials",
-  title: "Non Alcoholic Red Wine",
-  description: "Premium Imported Non Alcoholic Red Wine",
-  link: "/products?category=" + encodeURIComponent("Healthy Essentials"),
-  imageClass: "object-contain object-center scale-90",
-},
+    // Opens the wine product page directly (no `key`, so renaming the
+    // Healthy Essentials category doesn't change this link).
+    image: "/images/categories/red-wine.png",
+    title: "Non Alcoholic Red Wine",
+    description: "Premium Imported Non Alcoholic Red Wine",
+    link: "/products/non-alcoholic-red-wine",
+    imageClass: "object-contain object-center scale-90",
+  },
   {
     image: "/images/categories/combo-offers.png",
     title: "Combo Offers",

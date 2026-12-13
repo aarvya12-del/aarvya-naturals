@@ -6,6 +6,7 @@ import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { formatGrams, formatUnits } from "@/lib/inventory";
 import type { Product } from "@/types/product";
+import { isVisibleOrder } from "@/lib/orderVisibility";
 
 type OrderDoc = {
   grandTotal: number;
@@ -23,7 +24,12 @@ export default function AdminDashboardPage() {
     async function load() {
       const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
       const snap = await getDocs(q);
-      setOrders(snap.docs.map((d) => d.data() as OrderDoc));
+      // Hide old test orders (see lib/orderVisibility.ts).
+      setOrders(
+        snap.docs
+          .map((d) => d.data() as OrderDoc)
+          .filter(isVisibleOrder)
+      );
 
       const productSnap = await getDocs(collection(db, "products"));
       setProducts(productSnap.docs.map((d) => d.data() as Product));
@@ -66,7 +72,7 @@ export default function AdminDashboardPage() {
   // Preparing, Packed, Shipped, In Transit, Out for Delivery/Courier
   // Out for Delivery) so the dashboard stays a quick-glance summary
   // rather than listing every individual pipeline stage.
-  const deliveredOrders = orders.filter((o) => o.orderStatus === "Delivered");
+  const deliveredOrders = orders.filter(isVisibleOrder);
   const cancelledOrders = orders.filter((o) => o.orderStatus === "Cancelled");
   const rtoOrders = orders.filter((o) => o.orderStatus === "RTO");
   const inProgressOrders = orders.filter(

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { isVisibleOrder } from "@/lib/orderVisibility";
 import { db } from "@/lib/firebase";
 import type { TrackingInfo } from "@/lib/orderStatus";
 
@@ -39,10 +40,13 @@ export default function AdminOrdersPage() {
       const snap = await getDocs(q);
 
       setOrders(
-        snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<OrderRow, "id">),
-        }))
+        snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<OrderRow, "id">),
+          }))
+          // Hide old test orders (see lib/orderVisibility.ts).
+          .filter(isVisibleOrder)
       );
     } catch (err) {
       console.error("Failed to load orders:", err);
