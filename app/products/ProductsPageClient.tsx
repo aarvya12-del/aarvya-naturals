@@ -20,7 +20,7 @@ const SORT_LABELS: Record<SortOption, string> = {
   newest: "Newest First",
 };
 
-function ProductsContent() {
+function ProductsContent({ initialProducts = [] }: { initialProducts?: Product[] }) {
   const searchParams = useSearchParams();
 
   const categoryFromUrl = searchParams.get("category") || "All";
@@ -34,17 +34,31 @@ function ProductsContent() {
     setSelectedCategory(categoryFromUrl);
   }, [categoryFromUrl]);
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Products arrive with the page from the server. Only if that list is
+  // empty (e.g. a Firestore hiccup during the build) do we fetch here.
+  const hasInitial = initialProducts.length > 0;
+  const [products, setProducts] = useState<Product[]>(() =>
+    initialProducts.filter((p) => p.stock !== false)
+  );
+  const [loading, setLoading] = useState(!hasInitial);
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [sort, setSort] = useState<SortOption>("popular");
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000]);
-  const [priceInitialized, setPriceInitialized] = useState(false);
+  // Start the price slider at the full range of the products we already
+  // have, so nothing above ₹1000 blinks out on first load.
+  const [priceRange, setPriceRange] = useState<[number, number]>(() => {
+    const highest = initialProducts.reduce(
+      (max, p) => Math.max(max, ...p.variants.map((v) => v.price), 0),
+      0
+    );
+    return [0, Math.max(1000, Math.ceil(highest / 100) * 100)];
+  });
+  const [priceInitialized, setPriceInitialized] = useState(hasInitial);
   const [inStockOnly, setInStockOnly] = useState(true);
   const [page, setPage] = useState(1);
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
 
   useEffect(() => {
+    if (hasInitial) return;
     getAllProductsFromFirestore()
       .then((all) => {
         // stock === false means an admin explicitly hid it —
@@ -52,7 +66,7 @@ function ProductsContent() {
         setProducts(all.filter((p) => p.stock !== false));
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [hasInitial]);
 
   const maxPrice = useMemo(() => {
     const highest = products.reduce((max, p) => {
@@ -326,10 +340,14 @@ function ProductsContent() {
   );
 }
 
-export default function ProductsPageClient() {
+export default function ProductsPageClient({
+  initialProducts = [],
+}: {
+  initialProducts?: Product[];
+}) {
   return (
     <Suspense fallback={<div className="p-10 text-center">Loading products...</div>}>
-      <ProductsContent />
+      <ProductsContent initialProducts={initialProducts} />
     </Suspense>
   );
 }
